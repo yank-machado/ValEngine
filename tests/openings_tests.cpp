@@ -61,6 +61,10 @@ int main() {
     verifies("nothing opens in an empty place", float(search(place({}), eye).size()), 0, 0);
     verifies("nor over a box lower than a head", float(search(place({{{0, -300, 0}, {300, 300, 120}}}), eye).size()), 0, 0);
     verifies("nor behind a pole", float(search(place({{{500, -8, 0}, {516, 8, 400}}}), eye).size()), 0, 0);
+    // the wall ends at one side, for the floor behind it to be known: that end is the only opening of its own
+    const auto split = [&](float half) { return float(search(place({{{0, -2000, 0}, {50, -half, 400}}, {{0, half, 0}, {50, 3000, 400}}}), eye).size()); };
+    verifies("nor through a crack in a wall", split(2), 1, 1);
+    verifies("but it does through a gap for a head", split(20), 2, 3);
     verifies("a pillar opens on both sides", float(search(place({{{0, -150, 0}, {300, 150, 400}}}), eye).size()), 2, 2);
     {
         // it goes up 3 m: the heads come up over the edge, and not from a side

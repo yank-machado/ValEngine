@@ -8,6 +8,7 @@ namespace {
     constexpr size_t kRoom = 4;  // points of floor: where fewer are hidden nobody hides
     constexpr float kOver = 15;  // cm: a head hidden by less than this comes up over something, and not from its side
     constexpr float kBody = 60;  // cm: what is narrower than this, such as a pole, hides nobody
+    constexpr float kCrack = 8;  // cm: an opening narrower than this shows no head
     constexpr float kSame = 2.5f * .0174532925f;  // two that open this close in the image are one
     constexpr Vec3 kHeadUp{0, 0, Openings::kHead};
 
@@ -84,7 +85,9 @@ int Openings::edge(const World& world, const Ways& ways, int hidden) {
         const Vec3 line = behind - eye_;
         const bool toLeft = turn(bearing(line), bearing(out - eye_)) < 0;  // y grows to the right in the game, and so does the bearing
         const Vec3 deeper = Vec3{-line.y, line.x, 0} * ((toLeft ? kBody : -kBody) / std::max(1.f, std::hypot(line.x, line.y)));
-        rays += 3;
+        rays += 4;
+        // seen through a crack between two pieces of a wall, which is not in the image, is not seen
+        if (world.raycast(eye_, out - deeper * (kCrack / kBody)).found) continue;
         if (!world.raycast(eye_, behind + Vec3{0, 0, kOver}).found || !world.raycast(eye_, behind + deeper).found) continue;
         const RayHit cover = world.raycast(eye_, behind);
         all_.push_back({out, eye_ + line * cover.t, away, toLeft});

@@ -68,14 +68,14 @@ void PixelsPlay::draw(HudArt& art, const World& world, const Camera& view, float
     MapPen p{art.list(), screen, screen.y / 1080, {}};
     cameraMatrix(view, aspect, p.mv);
     const auto label = [&](ImVec2 at, const std::string& text, const HudColor& color, float k) {
-        art.centered(HudArt::Medium, 10, {at.x / p.unit, at.y / p.unit}, text, color.faded(k), kShade.faded(k));
+        art.centered(HudArt::Medium, 12, {at.x / p.unit, at.y / p.unit}, text, color.faded(k), kShade.faded(k));
     };
     if (opens)
         for (const Opening& o : openings_.found()) {
             ImVec2 head, top, low;
             if (!p.at(o.head, head) || !p.at(o.head + Vec3{0, 0, 22}, top) || !p.at(o.head - Vec3{0, 0, 45}, low)) continue;
             // the far ones are as small as a head is from there, but never too small to be seen
-            const float k = std::clamp(1.15f - o.away / Openings::kFar, .35f, 1.f), least = 7 * p.unit;
+            const float k = std::clamp(1.15f - o.away / Openings::kFar, .65f, 1.f), least = 7 * p.unit;
             top.y = std::min(top.y, head.y - least), low.y = std::max(low.y, head.y + least);
             p.line(top, low, kOpens, k, 2);
             // the tick is at the height of the head, on the side it comes out to
@@ -89,7 +89,7 @@ void PixelsPlay::draw(HudArt& art, const World& world, const Camera& view, float
         const float away = std::sqrt(dot(apart, apart));
         const bool stands = PixelMarks::standsOn(m, feet);
         if (!stands && (away > kSeenFrom || world.raycast(view.eye, floor + Vec3{0, 0, 10}).found)) continue;
-        const float k = stands ? 1.f : std::clamp(1.1f - away / kSeenFrom, .3f, .8f);
+        const float k = stands ? 1.f : std::clamp(1.1f - away / kSeenFrom, .6f, .9f);
         p.ring(floor, PixelMarks::kStand * .6f, kMine, k, 1.6f);
         ImVec2 s;
         if (!stands) {
