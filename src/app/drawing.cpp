@@ -35,7 +35,7 @@ void App::renderWorld(bool advance) {
             handsPace, slowly || player.height < settings.mov.height - 1, player.onGround);
     else if (!editor && !bots.fallen && !level.isMenu) (hand == 2 ? knife : weapon).draw(renderer, view, light, air, sunVisible, sun);
     if (usesAbilities() && !bots.fallen) abilityView.drawOver(renderer, spikeFrame);
-    renderShowcase(light.exposure);
+    showcase.draw(ui.menuOpen, level.isMenu, light.exposure, time, dt);
     const bool raw = Scene::study() > 0 && Scene::study() < 10;
     // Bloom is off, as on VALORANT's low graphics. Only the space of the rhythm mode, which is ours, has it, and not in front of the video.
     const float bloom = rhythm && !rhythm->showsVideo() ? light.bloom : 0.f;

@@ -95,8 +95,8 @@ how a new version is found, downloaded and installed.
 - **Answer of a control:** `MenuKit::zone` is under every one of them: it plays the sound of the mouse arriving and of the click, and keeps
   how much it is lit (`warm`) and pressed (`held`), which the drawing uses. A new sound is a line in `HudArt::Sounds` and in `Hud.cs`, in
   the same order. `MenuKit::body` makes a page arrive.
-- **Skin on display:** `showcase.cpp`. A skin already read is drawn by `Weapon::display`, which finds its side by itself and frames it
-  (`weapon_display.cpp`); until then, there is its picture. `App::swingShowcase` is the magnet that brings it back to its pose.
+- **Skin on display:** `Showcase` (`src/app/menu/showcase.h`), which also has the room behind the menu. A skin already read is drawn by `Weapon::display`, which finds its side by itself and frames it
+  (`weapon_display.cpp`); until then, there is its picture. `Showcase::swing` is the magnet that brings it back to its pose.
 - **Room of the menus:** `Renderer::room` (`psRoom`), drawn over the world and under the skin and the menu. Over a match, a little of it is
   seen through (`kMenuCover`), but not in the Collection. It has the backdrop of the lobby, the picture the game keeps for the line of the skin and, for the ones that have none, the platform.
 - **Loading:** `App::whileLoading` (`loading.cpp`) does the jobs in other threads while the window draws the picture and the bar, which goes

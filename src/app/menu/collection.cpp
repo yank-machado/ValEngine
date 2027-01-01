@@ -55,8 +55,7 @@ namespace {
 }
 
 void App::collectionPage() {
-    showcase.coverWanted = 1;
-    if (shelf.agents || !shelf.weapon.empty()) showcase.room.panels = showcase.room.platform = 1;
+    showcase.collection(shelf.agents || !shelf.weapon.empty());
     if (shelf.agents) return collectionAgents();
     if (!shelf.weapon.empty()) return collectionSkins();
     collectionGrid();
@@ -246,7 +245,11 @@ void App::collectionSkins() {
     const Skin* skin = looked == open->looks.end() ? open->looks[0] : *looked;
     const std::string color = colorOf(skin);
     const float stage = kit.width() - kStageEnd - kStageX;
-    showSkin(weaponName, color, {kStageX, 262}, {stage, 536});
+    showcase.show({weaponName, color, weaponName == kKnife}, [&]() -> Showcase::Files {
+        const Skin* skin = color.empty() ? nullptr : findSkin(weaponName, color);
+        const auto file = weaponFile(weaponName), look = skin ? skinFile(dataFolder, *skin) : std::filesystem::path();
+        return {file, look, isCurrent(file) && (!skin || isCurrent(look, "TRAt"))};
+    }, {kStageX, 262}, {stage, 536}, time, dt);
     art.text(HudArt::Title, 33, {kStageX, 176}, upper(open->name), MenuKit::cream());
     if (skin && skin->name.size() > open->name.size() + 3)
         art.text(HudArt::Medium, 12, {kStageX + 2, 232}, upper(skin->name.substr(open->name.size() + 2, skin->name.size() - open->name.size() - 3)), MenuKit::cream(.6f));
@@ -289,9 +292,9 @@ void App::collectionSkins() {
 void App::collectionAgents() {
     HudArt& art = kit.art;
     if (shelf.agent.empty()) shelf.agent = agentInUse;
-    showcase.behindWanted.clear();
+    showcase.leaveSkin();
     const float stage = kit.width() - kStageEnd - kStageX;
-    showcase.room.aside = kStageX + stage / 2 - kit.center();
+    showcase.aside(kStageX + stage / 2 - kit.center());
     kit.beginArea("agents", {kListX, 191}, {kListWide, kListEnd - 191});
     int n = 0;
     std::string name;

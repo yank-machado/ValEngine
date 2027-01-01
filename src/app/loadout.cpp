@@ -399,8 +399,8 @@ void App::pollRefresher() {
         if (refresher.waitsFor(fileOf(n)) || refresher.waitsFor(skin)) return;
         if (!(refresher.fresh.erase(fileOf(n)) + refresher.fresh.erase(skin))) return;
         skins.erase(n);
-        for (Weapon* w : {&weapon, &knife, &showcase.weapon}) w->forget(n);
-        showcase.key.clear();
+        for (Weapon* w : {&weapon, &knife}) w->forget(n);
+        showcase.forget(n);
         if (n == kKnife || n == wantedWeapon) use(n, std::string(skinInUse[n]), false);
     };
     for (const auto& w : catalog()) changes(w.name);

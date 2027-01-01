@@ -8,6 +8,7 @@
 #include "app/game_hud/game_hud.h"
 #include "app/map_parts.h"
 #include "app/menu/menu_kit.h"
+#include "app/menu/showcase.h"
 #include "app/menu/skin_pictures.h"
 #include "app/options.h"
 #include "app/program.h"
@@ -265,12 +266,6 @@ private:
     void collectionSquare(ImVec2 at, const std::string& weaponName, const Skin* look, bool isOpen, bool isWorn);
     void deleteAllSkins();
 
-    // menu/showcase.cpp: the skin being looked at
-    void showSkin(const std::string& weaponName, const std::string& color, ImVec2 at, ImVec2 size);
-    void renderShowcase(float exposure);
-    void swingShowcase();
-    static constexpr float kMenuCover = .95f;
-
     // drills/drills_tab.cpp: the drills made in the editor
     bool takesDrills() const;
     std::filesystem::path drillsFolder() const;
@@ -379,23 +374,7 @@ private:
     char filter[64]{};
     std::ofstream traceFile;
 
-    // The skin on display in the Collection. It is another copy of the weapon: the one in the hand goes on as it is.
-    struct Showcase {
-        Weapon weapon;
-        Weapon::Display view;
-        std::string key, error;  // key: what is on display
-        bool opened = false, asked = false, ready = false;
-        bool onStage = false;  // a skin is being looked at
-        ImVec2 turned, speed, pull;  // how far from its pose, in radians, and how much the mouse has pulled
-        float zoom = 1, zoomWanted = 1;
-        float open = 0;  // while it is being turned the menu goes away, and it takes the middle of the screen
-        bool held = false;
-        double since = 0, checked = 0;
-        std::string behind, behindWanted;  // the color whose wallpaper is seen
-        float panels = 0, platform = 0;  // of the room, on their way to what it asks for
-        Renderer::Room room;  // behind every page of the menu
-        float coverWanted = 1;
-    } showcase;
+    Showcase showcase{renderer, sound, kit, pictures};
 
     // Knife: a weapon of its own, always loaded, to draw instantly. The file is read from the game once, in the background.
     Weapon knife;
