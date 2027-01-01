@@ -1,6 +1,7 @@
 // The catalog of what is read from the game: every line whole, and none that data_versions.txt does not know.
 #include "app/game_data.h"
 #include "engine/core/data_versions.h"
+#include "game/abilities/ability_kit.h"
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -45,6 +46,10 @@ int main(int count, char** args) {
     std::ofstream(dataPath(folder, GameData::Hud), std::ios::binary) << "TRU0rest";
     check(!hasCurrent(folder, GameData::Hud), "another one is not");
     check(!hasCurrent(folder, GameData::Voices), "nor what has no version of its own");
+
+    for (const std::string& agent : agentsWithKit()) check(versions.of(kitOf(agent)->file()) > 0, agent + ": data_versions.txt has the number of its abilities");
+    const GameDataInfo& first = infoOf(GameData::Abilities);
+    check(kitOf(first.subject) && std::string(kitOf(first.subject)->file()) == first.file, "the line of the abilities is of an agent that has them");
 
     Readings none(folder);
     check(none.names().empty() && !none.isReading(GameData::Hud) && !none.poll(GameData::Hud, 10), "nothing is being read at first");

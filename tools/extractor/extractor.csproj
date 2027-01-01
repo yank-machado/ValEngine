@@ -12,6 +12,7 @@
     <ProjectReference Include="../../third_party/CUE4Parse/CUE4Parse/CUE4Parse.csproj" />
     <PackageReference Include="NVorbis" Version="0.10.5" />
     <EmbeddedResource Include="../../data_versions.txt" LogicalName="data_versions.txt" />
+    <EmbeddedResource Include="maps.txt" LogicalName="maps.txt" />
     <None Include="../../third_party/ww2ogg/packed_codebooks_aoTuV_603.bin" CopyToOutputDirectory="PreserveNewest" Link="packed_codebooks_aoTuV_603.bin" />
   </ItemGroup>
   <!-- CUE4Parse goes on without its native part when it cannot build it; the animations need it -->

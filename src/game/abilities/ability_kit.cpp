@@ -5,6 +5,13 @@
 namespace {
     // Projectile_Wushu_4_SmokeZone: opens, stays and closes.
     constexpr float kRadius = 335, kLasts = 2.5f, kOpens = .6f, kCloses = .5f;
+
+    // Who has abilities, by the name of the files of the game. The extractor has the same agents (AbilitySets, in Weapon.Abilities.cs).
+    template<class Kit> std::unique_ptr<AbilityKit> make() { return std::make_unique<Kit>(); }
+    constexpr struct {
+        const char* agent;
+        std::unique_ptr<AbilityKit> (*make)();
+    } kKits[]{{"Wushu", make<Jett>}};
 }
 
 float curvePiece(float t, float t0, float v0, float s0, float t1, float v1, float s1) {
@@ -28,6 +35,13 @@ float SmokeCloud::left() const { return std::max(0.f, kLasts - age); }
 bool SmokeCloud::gone() const { return age >= kLasts + kCloses; }
 
 std::unique_ptr<AbilityKit> kitOf(const std::string& agent) {
-    if (agent == "Wushu") return std::make_unique<Jett>();
+    for (const auto& k : kKits)
+        if (agent == k.agent) return k.make();
     return nullptr;
+}
+
+std::vector<std::string> agentsWithKit() {
+    std::vector<std::string> r;
+    for (const auto& k : kKits) r.push_back(k.agent);
+    return r;
 }

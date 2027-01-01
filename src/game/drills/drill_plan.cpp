@@ -1,5 +1,6 @@
 #include "game/drills/drill_plan.h"
 #include "engine/core/safe_file.h"
+#include "game/maps/map_list.h"
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -147,15 +148,9 @@ bool savePlan(const DrillPlan& p, const std::filesystem::path& file) {
     return out && settleFile(fresh, file);
 }
 
-// From the callouts of each map in the game (ECalloutSuperRegion, in <map>_CalloutVolumes), by the name of its file.
 std::vector<std::string> regionsOf(const std::string& map) {
-    static constexpr const char* kNoMid[]{"Duality", "Canyon", "Jam"};  // Bind, Fracture and Lotus
-    static constexpr const char* kOnlyTwo[]{"Ascent", "Bonsai", "Duality", "Port", "Foxtrot", "Canyon", "Pitt", "Juliett", "Infinity", "Rook", "Plummet"};
-    const auto in = [&](const auto& list) { return std::any_of(std::begin(list), std::end(list), [&](const char* m) { return map == m; }); };
-    std::vector<std::string> r{"A", "B"};
-    if (!in(kOnlyTwo)) r.push_back("C");  // a map nobody wrote here has everything
-    if (!in(kNoMid)) r.push_back("Mid");
-    return r;
+    const MapInfo* m = findMap(map);
+    return m ? m->regions : std::vector<std::string>{"A", "B", "C", "Mid"};  // a map nobody wrote there has everything
 }
 
 std::string siteTitle(const std::string& site) { return site.empty() ? "OTHERS" : site.size() == 1 ? upper(site) + " SITE" : upper(site); }

@@ -1,0 +1,15 @@
+# Every map of the game, one line for each: how its files call it, the name people know it by, the picture seen while it opens ("-": none) and
+# its parts, from its callouts (ECalloutSuperRegion, in <map>_CalloutVolumes). The extractor and the application are both built with this list.
+Ascent Ascent Loading_Ascent A B Mid
+Bonsai Split Loading_Split A B Mid
+Triad Haven Loading_Haven A B C Mid
+Duality Bind Loading_Bind A B
+Port Icebox Loading_Icebox A B Mid
+Foxtrot Breeze Valorant_Loading_Breeze A B Mid
+Canyon Fracture Loading_Canyon A B
+Pitt Pearl Loading_Pearl A B Mid
+Jam Lotus Loading_Lotus A B C
+Juliett Sunset - A B Mid
+Infinity Abyss Valorant_Loading_Abyss A B Mid
+Rook Corrode Valorant_Loading_Corrode A B Mid
+Plummet Summit Valorant_Loading_Summit A B Mid

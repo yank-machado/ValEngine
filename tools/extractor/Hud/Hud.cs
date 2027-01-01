@@ -58,17 +58,12 @@ static class Hud {
         ("loading:Skins", "/Game/UI/OutOfGame/Transitions/Assets/Loading_Range"),
         ("mode:Rhythm", Modes + "AROS"),
         ("mode:Skins", Modes + "Range")];
-    // every map of the game: how its files call it, its name and the picture seen while it opens
-    static readonly (string File, string Name, string? Loading)[] Maps = [("Ascent", "Ascent", "Loading_Ascent"), ("Bonsai", "Split", "Loading_Split"),
-        ("Triad", "Haven", "Loading_Haven"), ("Duality", "Bind", "Loading_Bind"), ("Port", "Icebox", "Loading_Icebox"), ("Foxtrot", "Breeze", "Valorant_Loading_Breeze"),
-        ("Canyon", "Fracture", "Loading_Canyon"), ("Pitt", "Pearl", "Loading_Pearl"), ("Jam", "Lotus", "Loading_Lotus"), ("Juliett", "Sunset", null),
-        ("Infinity", "Abyss", "Valorant_Loading_Abyss"), ("Rook", "Corrode", "Valorant_Loading_Corrode"), ("Plummet", "Summit", "Valorant_Loading_Summit")];
     static readonly (string Name, string File)[] Fonts = [("Regular", "DINNext_Regular"), ("Medium", "DINNext_Medium"), ("Bold", "DINNext_Bold"),
         ("Light", "DINNext_Light"), ("Title", "Tungsten-Bold")];
 
     public static int Read(DefaultFileProvider game, string output) {
         var images = Drawings.ToList();
-        foreach (var (file, name, loading) in Maps) {
+        foreach (var (file, name, loading) in MapList.All) {
             images.Add(("mode:" + file, $"/Game/UI/Textures/MapBackgrounds/TX_UI_Background_Map_{name}_Lobby"));
             if (loading != null) images.Add(("loading:" + file, "/Game/UI/OutOfGame/Transitions/Assets/" + loading));
         }

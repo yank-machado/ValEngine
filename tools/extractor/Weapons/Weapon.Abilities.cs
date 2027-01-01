@@ -23,6 +23,12 @@ sealed partial class Weapon {
     sealed record AbilitySet(string Held, string Alone, int Many, AbilityClip[] Clips, AbilityEvent[] Events, AbilityEffect[] Effects, (string Name, string Equippable)[] Sways, string Tracer,
         AbilityLine[] Lines);
 
+    // The arms seen in first person, with any weapon and with the spike.
+    const string AgentArms = "/Game/Characters/Wushu/S0/1P/Models/FP_Wushu_S0_Skelmesh";
+    // The agents that have them, by the name of their files, and the file each one goes to: the one its kit names in the application.
+    static readonly (string Agent, string File, Func<AbilitySet> Make)[] AbilitySets = [("Wushu", "Jett.abilities", Jett)];
+    public static IEnumerable<(string Agent, string File)> AgentsWithAbilities => AbilitySets.Select(s => (s.Agent, s.File));
+
     static AbilitySet Jett() {
         const string root = "/Game/Characters/Wushu/S0/", vfx = root + "VFX/", x = root + "Ability_X/1P/";
         string Fp(string folder, string clip) => $"{root}{folder}/1P/Anims/FP_Wushu_S0_{clip}";
@@ -100,10 +106,10 @@ sealed partial class Weapon {
 
     public void Abilities(string agent, string output) {
         mats.Largest = 1024;
-        var set = agent == "Wushu" ? Jett() : throw new InvalidDataException("no abilities known for " + agent);
+        var set = AbilitySets.FirstOrDefault(s => s.Agent == agent).Make?.Invoke() ?? throw new InvalidDataException("no abilities known for " + agent);
         using var body = new MemoryStream();
         using var w = new BinaryWriter(body);
-        var arms = Open("/Game/Characters/Wushu/S0/1P/Models/FP_Wushu_S0_Skelmesh");
+        var arms = Open(AgentArms);
         var held = Open(set.Held);  // only bones: each thing in the hands is the same model, on its own one
         foreach (var m in new[] { arms, held }) {
             w.Write(m.Bones.Length);
