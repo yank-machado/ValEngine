@@ -41,6 +41,7 @@ public:
     void keepIn(const std::filesystem::path& folder) { folder_ = folder; }
     // when: 2027-01-31 18:05:00. first: the line of the session
     void open(const std::string& when, const LogLine& first, double now);
+    void startAt(double now) { since_ = flushed_ = now; }  // for a session opened before the clock was running
     bool isOpen() const { return open_; }
     void add(const LogLine& line, double now) { addAt(line, now, now); }
     void addAt(const LogLine& line, double at, double now);  // at: when it happened

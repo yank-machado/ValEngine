@@ -167,7 +167,7 @@ private:
     AimOffset nearestSeen() const;
     bool tellsShots() const;
     bool logLooks() const;
-    void logTarget(size_t who, bool isAlive, bool seen);
+    void logTarget(size_t who, bool isAlive, bool inView);
     std::array<std::pair<const char*, const std::string*>, 9> failures() const;  // the error of each part; empty: none
     void logError(const char* of, const std::string& text, const Vec3* at = nullptr, int surface = -1);
     void logErrors();
@@ -518,7 +518,7 @@ private:
     // Menus
     MenuKit kit{gameHud.art};
     SkinPictures pictures;
-    TrainingPage progress{kit};
+    TrainingPage trainingCharts{kit};
     int page = MatchPage;
     std::array<int, kPages> subpage{};
     struct Shelf {

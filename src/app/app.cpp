@@ -225,6 +225,7 @@ void App::openBackdrop() {
 
 void App::startClock() {
     time = previousTime = startTime = infoAt = now();
+    record.log.startAt(time);
     previousHand = hand;
 }
 

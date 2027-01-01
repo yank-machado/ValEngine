@@ -117,12 +117,12 @@ bool App::tellsShots() const { return record.log.isOpen() || settings.shotReport
 // Whether the ones already hit are looked for too: the log follows them, the reaction does not.
 bool App::logLooks() const { return tellsShots() && (valid[ActFire] || time - record.aimedAt >= 1. / 120); }
 
-void App::logTarget(size_t who, bool isAlive, bool seen) {
+void App::logTarget(size_t who, bool isAlive, bool inView) {
     if (!tellsShots()) return;
     LoggedTarget& t = targetOf(who);
     if (isAlive && !t.alive && t.last > 0) t = {record.nextId++};  // another life
     t.alive = isAlive;
-    t.visible = isAlive && seen;
+    t.visible = isAlive && inView;
     if (!isAlive) return hideTarget(t, false);
     if (t.visible) {
         t.last = time;
@@ -345,23 +345,22 @@ void App::logDeath(const BotShot& b) {
     record.log.add(LogLine("death").number("id", t.id).flag("visible", t.visible).list("pos", of(player.pos), 0), time);
 }
 
-// The last shots, explained, on the right of the screen. The newest is the first.
+// The last shots, explained, on the left of the screen, over the chat: the right side has the kills. The newest is the first.
 void App::hudShots() {
-    if (settings.shotReport <= 0 || record.lines.empty()) return;
+    if (settings.shotReport <= 0) return;
     constexpr double kStays = 12;
+    constexpr float kLeft = 26, kTop = 330, kTall = 44;
     HudArt& art = gameHud.art;
-    float y = 400;
+    float y = kTop;
     for (const TrainingRecord::Line& l : record.lines) {
         const float alpha = float(std::clamp(kStays - (time - l.at), 0., 1.));
         if (alpha <= 0) break;
-        const float right = art.width() - 24;
-        const ImVec2 what = art.measure(HudArt::Medium, 12, l.what), why = art.measure(HudArt::Regular, 10, l.why);
-        const float wide = std::max(what.x, why.x) + 24;
-        art.rect({right - wide, y}, {wide, 44}, MenuKit::dark(.55f * alpha));
-        art.rect({right - 3, y}, {3, 44}, (l.good ? MenuKit::green() : MenuKit::red()).faded(alpha));
-        art.text(HudArt::Medium, 12, {right - 12 - what.x, y + 4}, l.what, MenuKit::cream(alpha));
-        art.text(HudArt::Regular, 10, {right - 12 - why.x, y + 24}, l.why, MenuKit::cream(.75f * alpha));
-        y += 48;
+        const float wide = std::max(art.measure(HudArt::Medium, 12, l.what).x, art.measure(HudArt::Regular, 10, l.why).x) + 24;
+        art.rect({kLeft, y}, {wide, kTall}, MenuKit::dark(.55f * alpha));
+        art.rect({kLeft, y}, {3, kTall}, (l.good ? MenuKit::green() : MenuKit::red()).faded(alpha));
+        art.text(HudArt::Medium, 12, {kLeft + 12, y + 4}, l.what, MenuKit::cream(alpha));
+        art.text(HudArt::Regular, 10, {kLeft + 12, y + 24}, l.why, MenuKit::cream(.75f * alpha));
+        y += kTall + 4;
     }
 }
 

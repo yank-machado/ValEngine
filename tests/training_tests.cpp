@@ -118,7 +118,8 @@ static void testLog() {
     log.addAt(LogLine("aim"), 100.5, 101);
     log.close();
     verifies("without a shot there is no file", !std::filesystem::exists(folder));
-    log.open("2027-01-01 10:00:00", LogLine("session").number("version", 1), 100);
+    log.open("2027-01-01 10:00:00", LogLine("session").number("version", 1), 0);
+    log.startAt(100);
     log.addAt(LogLine("aim"), 100.5, 101);
     log.keep();
     log.add(LogLine("shot").number("n", 1), 101.25);

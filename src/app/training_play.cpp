@@ -59,7 +59,7 @@ void App::watchTargets() {
     const float wide = up * renderer.aspect();
     const Vec3 ahead{std::cos(camera.yaw) * std::cos(camera.tilt), std::sin(camera.yaw) * std::cos(camera.tilt), std::sin(camera.tilt)};
     const Vec3 side{-std::sin(camera.yaw), std::cos(camera.yaw), 0}, top = cross(ahead, side);
-    const auto seen = [&](const Vec3& p) {
+    const auto inView = [&](const Vec3& p) {
         const Vec3 d = p - camera.eye;
         const float deep = dot(d, ahead);
         return deep > 1 && std::abs(dot(d, side)) < deep * wide && std::abs(dot(d, top)) < deep * up && level.world().sees(camera.eye, p);
@@ -72,7 +72,7 @@ void App::watchTargets() {
         const bool looks = looksAtAll || reactions.waits(k);
         if (b.alive && looks) {
             const Vec3 head = b.j.pos + Vec3{0, 0, bots.head(b)}, chest = head - Vec3{0, 0, kChest};
-            shows = seen(head) || seen(chest + side * kSide) || seen(chest - side * kSide);
+            shows = inView(head) || inView(chest + side * kSide) || inView(chest - side * kSide);
         }
         reactions.watch(k, b.alive, shows, matchTime);
         if (looks || !b.alive) logTarget(k, b.alive, shows);
@@ -81,5 +81,5 @@ void App::watchTargets() {
 
 void App::trainingPage() {
     keepTraining();  // the match is stopped: what was done until here counts too
-    progress.draw(training, subpage[TrainingTab]);
+    trainingCharts.draw(training, subpage[TrainingTab]);
 }
