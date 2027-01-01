@@ -89,7 +89,8 @@ void Weapon::bulletsInWorld(std::vector<Bullet>& bs, float range, const Damage& 
         }
 }
 
-void Weapon::fire(bool alt, const ShotState& e, const Vec3& eye, float yaw, float tilt, const World& world, Sound& sound) {
+void Weapon::fire(const Trigger::Shot& how, const ShotState& e, const Vec3& eye, float yaw, float tilt, const World& world, Sound& sound) {
+    const bool alt = how.alt;
     const WeaponStats& n = num();
     const Shot& t = alt ? n.alt : n.shot;
     bullets = std::max(0, bullets - t.spends);
@@ -125,7 +126,7 @@ void Weapon::fire(bool alt, const ShotState& e, const Vec3& eye, float yaw, floa
     };
     std::vector<Bullet> bs;
     const int ofBurst = int(std::lround(recoil_.currentBurst()));
-    const auto ds = recoil_.fire(e, alt, shotDelay_);
+    const auto ds = recoil_.fire(e, alt, how.lag, how.rate);
     for (const Deviation& d : ds) bs.push_back({eye, direction(d.vertical, d.lateral)});
     bulletsInWorld(bs, t.range, t.damage, true, world);
     if (tracers)
@@ -159,8 +160,7 @@ void Weapon::update(float dt, const WeaponButtons& b, ShotState state, const Vec
     wasFirePressed_ = b.shoot;
     wasAimPressed_ = b.aim;
     wasInspectPressed_ = b.inspect;
-    request_ = clicked ? .12f : std::max(0.f, request_ - dt);
-    altRequest_ = clickedAim && info ? info->altQueue : std::max(0.f, altRequest_ - dt);
+    trigger_.press(dt, clicked, clickedAim && info, info ? info->queue : .12f, info ? info->altQueue : 0);
     closes_ = std::max(0.f, closes_ - dt);
     // The weapon's shot animation does not return to the idle pose by itself: without a splice, the whole weapon jumped about 1
     // degree on the frame it ended (15 of the 20 weapons).
@@ -264,7 +264,7 @@ void Weapon::update(float dt, const WeaponButtons& b, ShotState state, const Vec
                 }
             }
             // bullet by bullet (Marshal and Bucky), the shot cuts the reload with what is already in
-            attachedTo = phase_ < 2 && !(bullets > 0 && request_ > 0);
+            attachedTo = phase_ < 2 && !(bullets > 0 && trigger_.asked());
         }
     } else if (at && at->loop >= 0) {
         // looping action: the sounds of the repeated segment return on every lap
@@ -368,50 +368,29 @@ void Weapon::update(float dt, const WeaponButtons& b, ShotState state, const Vec
     state_ = state;
     // the recoil counts the time between shots by the fire rate of the weapon: faster, the same count goes by sooner
     recoil_.step(dt * stim.settles, state);
-    if (attachedTo) remaining_ = 0;
+    if (attachedTo) trigger_.stopBurst();
     // As in the game, each press starts the inspection over, as long as the weapon is doing nothing else.
     if (clickedInspect && !attachedTo && !b.shoot && aim_ <= 0 && !reloading())
         startAction(names::kInspect);
-    if (!attachedTo && !reloading() && ((b.reload && bullets < n.magazine) || (bullets == 0 && remaining_ == 0 && wait_ <= 0))
+    if (!attachedTo && !reloading() && ((b.reload && bullets < n.magazine) || (bullets == 0 && trigger_.free()))
         && reserve > 0) {
-        remaining_ = 0;
+        trigger_.stopBurst();
         startAction(bullets == 0 && n.empty.exists && anim(names::kReloadEmpty, 0) ? names::kReloadEmpty : names::kReload);
         return;
     }
 
-    const bool burst = n.alt.exists && levels && n.alt.burst > 1, altReleased = n.alt.exists && !levels;
-    if (burst && state.aiming && remaining_ == 0 && request_ > 0 && !attachedTo && wait_ <= dt) {
-        remaining_ = n.alt.burst;
-        request_ = 0;
-    }
-    if (!state.aiming) remaining_ = 0;
-    const bool normal = !(burst && state.aiming) && (n.automatic ? b.shoot || request_ > 0 : request_ > 0),
-        alternating = altReleased && altRequest_ > 0;
-    const bool active = !attachedTo && (normal || alternating || remaining_ > 0);
-    // Odin: the gain grows while the trigger is down and goes away on release (Buff_MG_FiringRate)
-    hot_ = tShot_ < .3f && b.shoot && !state.aiming ? hot_ + dt : 0;
-    static const Curve kHeat{2, 0, 0, 0, 0, 2, 3, .3f, .15208746f, .15208746f};
-    wait_ = std::max(wait_ - dt, active ? -dt : 0.f);  // keeps the leftover of the frame so the fire rate does not depend on the FPS
-    while (active && bullets > 0 && wait_ <= 0) {
-        shotDelay_ = std::clamp(-wait_, 0.f, dt);
-        if (remaining_ > 0) {
-            fire(true, state, eye, yaw, tilt, world, sound);
-            remaining_--;
-            // BurstRecoveryTime starts once the last shot's own interval is over: Bulldog 2.1 bursts per second, Stinger 2.1
-            wait_ += (1 / n.alt.fireRate + (remaining_ > 0 && bullets > 0 ? 0 : n.alt.pause)) / stim.fires;
-            if (remaining_ == 0 || bullets == 0) {
-                remaining_ = 0;
-                break;
-            }
-            continue;
-        }
-        const bool alt = alternating && !normal;
-        const float cad = alt ? n.alt.fireRate : n.shot.fireRate * (state.aiming ? n.zoomFireRate : info && info->heats ? 1 + curveValue(kHeat, hot_) : 1);
-        wait_ += 1 / (cad * stim.fires);
-        (alt ? altRequest_ : request_) = 0;
-        fire(alt, state, eye, yaw, tilt, world, sound);
-        if (alt || !n.automatic) break;
-    }
+    // The burst of Bulldog and Stinger does not fire while the sight opens (bCanFireWhileZooming), and the Odin has no firing state
+    // while the sight moves, either way (GetIdleFiringState).
+    const bool heats = info && info->heats, halfway = aim_ > 0 && aim_ < 1,
+        moving = halfway && (heats || (opens_ && n.alt.exists && n.alt.burst > 1));
+    // Vandal, Phantom and Spectre lose fire rate with the sight open and only get it back when it has closed whole
+    // (Comp_Gun_ZoomFiringRateModifier, OnZoomOutCompleted).
+    slowed_ = aim_ >= 1 || (slowed_ && aim_ > 0);
+    trigger_.step(dt, n, heats, {b.shoot, state.aiming, attachedTo, moving, slowed_ && n.automatic && n.zoomFireRate < 1, stim.fires}, bullets,
+        [&](const Trigger::Shot& s) {
+            fire(s, state, eye, yaw, tilt, world, sound);
+            return bullets;
+        });
 }
 
 // Knife swings, in Ability_Melee_Base order: the quick ones in sequence (three, or as many as the skin says) and the heavy one. After each swing the game waits a

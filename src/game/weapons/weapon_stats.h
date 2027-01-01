@@ -116,7 +116,7 @@ private:
 };
 
 // What the game keeps outside the fields read by the extractor, plus what the menu shows.
-// closes: the scope closes after the shot (AfterFiringWhileZoomed); heats: the fire rate grows during the burst; zoomOf: part of the opening where the image does
+// closes: the scope closes after the shot (AfterFiringWhileZoomed); heats: the fire rate grows with each shot of the burst; zoomOf: part of the opening where the image does
 // not zoom yet (FoVInitialZoomInCurve); lensAt: part where the scope covers the screen (CosmeticZoomInTriggerPercent)
 struct WeaponInfo {
     const char* name;
@@ -124,6 +124,7 @@ struct WeaponInfo {
     int price;
     bool closes;
     bool heats;
+    float queue = .12f;  // seconds a click on the main fire waits for its turn; here, our choice for who has none in the file
     float zoomOf = 0, lensAt = 1;
     float altQueue = .125f;  // seconds a click on the alternate fire waits for its turn (InputQueueTimeDurations)
 };

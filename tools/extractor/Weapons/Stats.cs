@@ -240,7 +240,7 @@ sealed class Stats(DefaultFileProvider game, string weapon) {
                 Everything[n] = Value(z, field) is FPackageIndex { IsNull: false } way ? Curve(Inheritance(way.Load()), "FloatCurve") : [];
             Everything[Names.StatZoomSpeed] = [Num(category, "ZoomedMovementRatio", 1)];
             var m = Component(category, "Comp_Gun_ZoomFiringRateModifier");
-            Everything[Names.StatZoomFireRate] = [m.Count > 0 ? Num(m, "ZoomedFiringRateMultiplier", .9f) : 1];
+            Everything[Names.StatZoomFireRate] = [m.Count > 0 ? Num(m, "ZoomFiringRateMultiplier", .9f) : 1];
             if (Component(category, "ZoomedFiringState") is { Count: > 0 } zt)
                 Everything[Names.StatZoomFireRate] = [Num(zt, "FiringRate", 10) / Everything[Names.StatFireRate][0]];
             if (Component(category, "ZoomedStability") is { Count: > 0 } ze) Stability(Names.StatAimPrefix, ze);

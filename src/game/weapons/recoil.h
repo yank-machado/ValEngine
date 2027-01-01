@@ -21,8 +21,8 @@ public:
     void reset(unsigned seed);
     void step(float dt, const ShotState& e);
     // Deviation of each bullet of the shot relative to the aim; then adds the shot to the burst. alt: alternate fire.
-    // lag: how long ago, within the frame, the shot was fired
-    std::vector<Deviation> fire(const ShotState& e, bool alt = false, float lag = 0);
+    // lag: how long ago, within the frame, the shot was fired; rate: shots per second until the next one (0: the one of the file)
+    std::vector<Deviation> fire(const ShotState& e, bool alt = false, float lag = 0, float rate = 0);
     // How the last shot was decided, to explain it afterwards. base: the recoil, known before the roll; each bullet is that plus its roll.
     struct Roll {
         Deviation base;

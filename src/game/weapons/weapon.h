@@ -7,6 +7,7 @@
 #include "game/weapons/look_spring.h"
 #include "game/weapons/penetration.h"
 #include "game/weapons/recoil.h"
+#include "game/weapons/trigger.h"
 #include "game/weapons/effects.h"
 #include <array>
 #include <chrono>
@@ -52,10 +53,13 @@ public:
         }
     }
 
+    // Where the rolls of the bullets start: without it, they are the same each time the program opens.
+    void seed(unsigned from) { seed_ = from; }
+
     // One frame out of the hand. The game keeps the moment of the next shot as an instant (FiringStateComponent, CanFire), and the
     // scope that waits for it too: the bolt of the Operator goes on through a dash instead of standing still until it ends.
     void rest(float dt) {
-        wait_ = std::max(0.f, wait_ - dt);
+        trigger_.rest(dt);
         closes_ = std::max(0.f, closes_ - dt);
     }
 
@@ -462,7 +466,7 @@ private:
     void startAction(const char* n);
     const Reload& reload() const { return action_ == names::kReloadEmpty ? num().empty : num().reload; }
     float time(const Anim& a) const;  // clip instant for the current moment of the action
-    void fire(bool alt, const ShotState& e, const Vec3& eye, float yaw, float tilt, const World& world, Sound& sound);
+    void fire(const Trigger::Shot& how, const ShotState& e, const Vec3& eye, float yaw, float tilt, const World& world, Sound& sound);
     int swing_ = -1, next_ = 0;
     float tSwing_ = 0, knifeWait_ = 0;
     bool didHit_ = false;
@@ -510,7 +514,7 @@ private:
     int killFx_ = 1;  // kill number in the round, for its effect
     Recoil recoil_;
     ShotState state_;
-    float aim_ = 0, tSight_ = 99, shotDelay_ = 0;
+    float aim_ = 0, tSight_ = 99;
     SightWay way_;
     float view_ = 0;  // where the weapon is in that way: 0 at the hip, 1 at the eye
     bool opens_ = false;
@@ -546,9 +550,11 @@ private:
     int inspects_ = 0;  // presses of the inspection since the last swing: some knives change with each one
     std::string action_, shotAnim_ = names::kShoot, armShot_ = names::kShoot;
     bool aimingShot_ = false;
-    int phase_ = 0, remaining_ = 0;
-    float tAction_ = 0, tSound_ = 0, tShot_ = 99, tArmShot_ = 99, tStep_ = 0, tRest_ = 0, tIdle_ = 0, weight_ = 0, wait_ = 0, request_ = 0,
-        altRequest_ = 0, closes_ = 0, hot_ = 0, tStart_ = 0;
+    int phase_ = 0;
+    Trigger trigger_;
+    bool slowed_ = false;  // the sight opened whole and has not closed whole yet
+    float tAction_ = 0, tSound_ = 0, tShot_ = 99, tArmShot_ = 99, tStep_ = 0, tRest_ = 0, tIdle_ = 0, weight_ = 0, closes_ = 0,
+        tStart_ = 0;
     bool full_ = false, wasFirePressed_ = false, wasAimPressed_ = false, wasInspectPressed_ = false;
     struct Running { float factor = 0, vel = 0, ang = 0; };
     std::vector<Running> running_;

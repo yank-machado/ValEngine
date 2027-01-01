@@ -1,4 +1,5 @@
 #include "game/bots/bots.h"
+#include "game/weapons/trigger.h"
 #include <algorithm>
 #include <cmath>
 #include <deque>
@@ -430,7 +431,7 @@ void Bots::aim(Bot& b, const World& m, const Player& player, float dt) {
     if (blind && isSniper(b.gun)) b.guesses = 0;  // one is enough
     const WeaponStats& w = guns_[size_t(b.gun)];
     constexpr float kFinger = 1.3f, kSlow = 5;  // a trigger pulled for each shot is slower than the weapon; from here down there are no bursts
-    b.wait += (w.automatic ? 1 : kFinger) / w.shot.fireRate;
+    b.wait += (w.automatic ? 1 : kFinger) / (w.shot.fireRate * (b.gun == BotGun::Odin ? 1 + heatGain(b.nShot - 1) : 1));
     if (--b.magazine <= 0) return reload(b);
     if (w.shot.fireRate < kSlow) return;
     if (u(rng_) >= kContinuous[away < 1000 ? 0 : away <= 2000 ? 1 : 2][std::min(b.nShot, 4) - 1]) {
