@@ -171,6 +171,7 @@ void App::drillRows() {
     kit.onOff("Bots Shoot Back", settings.botsShoot);
     kit.onOff("Armor", settings.botsArmor);
     kit.onOff("Show Hitboxes", settings.botsHitboxes);
+    pixelRows();
 }
 
 // What is being made in the editor.

@@ -66,6 +66,9 @@ how a new version is found, downloaded and installed.
 - **Ways of a map:** `Ways` (`src/game/maps/ways.h`) is its whole floor, walked once behind the loading (`App::findWays`). The bots find
   their way with it, and `Ways::detour` says how much longer than straight a sound comes, which is how much the walls muffle it
   (`SurfaceSounds::muffle`, with the curves and the equalizer read from the game).
+- **Pixels of a map:** `Openings` (`src/game/maps/openings.h`) looks from the eyes of the player at every point of `Ways` and keeps where a
+  head would first come out from the side of something, a few rays in each frame. `PixelMarks` is the file of what the player marked
+  (`pixels/<map>.pixels`, next to `data`), `PixelsPlay` (`src/app/pixels.h`) draws both, and `pixels_play.cpp` has the keys and the options.
 - **Defense drill:** in the file of the drill, `defense`: each place has a path. `DefenseDrill` sends the bots, `Walker` takes one
   along its path (jumps what is low, gives up on what is not), `watched` says what it aims at on the way,
   and `blockedAt` walks it for the editor, which marks where there is no way.

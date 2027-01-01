@@ -44,6 +44,8 @@ add_library(val_rules STATIC
   src/game/drills/walker.cpp
   src/game/maps/map_list.cpp
   src/game/maps/map_parts.cpp
+  src/game/maps/openings.cpp
+  src/game/maps/pixel_marks.cpp
   src/game/maps/ways.cpp
   src/game/modes/narration.cpp
   src/game/player/footsteps.cpp
@@ -158,6 +160,8 @@ add_executable(ValEngine WIN32
   src/app/main.cpp
   src/app/narration.cpp
   src/app/options.cpp
+  src/app/pixels.cpp
+  src/app/pixels_play.cpp
   src/app/refresher.cpp
   src/app/rhythm/hit_sounds.cpp
   src/app/rhythm/rhythm_editor.cpp
@@ -180,7 +184,7 @@ target_compile_definitions(launcher PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN
 
 enable_testing()
 set(STATS_FILE "${CMAKE_SOURCE_DIR}/tests/weapon_stats.txt")
-foreach(name abilities chat movement recoil bots crosshair rhythm light attack_drill defense_drill drill_code spike narration walls ways scene)
+foreach(name abilities chat movement recoil bots crosshair rhythm light attack_drill defense_drill drill_code spike narration walls ways openings scene)
   add_executable(${name}_tests tests/${name}_tests.cpp)
   target_link_libraries(${name}_tests PRIVATE val_rules)
   target_compile_definitions(${name}_tests PRIVATE STATS_FILE="${STATS_FILE}")

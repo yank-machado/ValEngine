@@ -51,6 +51,8 @@ template <class F> static void fields(Settings& a, F f) {
     f("bots_hitboxes", a.botsHitboxes, 0.f, 1.f);
     f("kill_banner", a.killBanner, 0.f, 1.f);
     f("skull", a.skull, 0.f, 1.f);
+    f("pixel_openings", a.pixelOpenings, 0.f, 1.f);
+    f("pixel_marks", a.pixelMarks, 0.f, 1.f);
     f("outline", a.outline, 0.f, 1.f);
     f("outline_color", a.outlineColor, 0.f, 2.f);
     f("bots_shoot", a.botsShoot, 0.f, 1.f);

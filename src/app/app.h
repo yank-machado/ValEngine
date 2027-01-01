@@ -11,6 +11,7 @@
 #include "app/menu/showcase.h"
 #include "app/menu/skin_pictures.h"
 #include "app/options.h"
+#include "app/pixels.h"
 #include "app/program.h"
 #include "app/rhythm/hit_sounds.h"
 #include "app/rhythm/rhythm_stage.h"
@@ -170,6 +171,12 @@ private:
     void seeSpike(bool runs);
     void hudSpike();
 
+    // pixels_play.cpp
+    bool takesPixels() const;
+    void updatePixels();  // once per frame, while playing
+    void hudPixels();
+    void pixelRows();
+
     // abilities.cpp
     bool usesAbilities() const;
     bool abilityInHand() const;  // the weapon is away
@@ -319,6 +326,8 @@ private:
     std::unique_ptr<GameMode> mode;
     Scene scene;
     MapPartsPlay parts{renderer, scene, sound, impacts, level.map};
+    PixelsPlay pixels;
+    bool pixelsOpen = false;  // the marks of this map were read
     Sign sign;
     Glass glass;
     std::unique_ptr<RhythmStage> rhythm;  // only in the rhythm room

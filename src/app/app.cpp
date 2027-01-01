@@ -326,6 +326,7 @@ bool App::frame() {
     placeCamera();
     if (isPlaying && !editor) updateWeapons();
     else triggerReleased = false;  // the click on "Resume" does not become a shot
+    if (isPlaying) updatePixels();
     seeSpike(isPlaying && drill && drill->wait() <= 0);
     if (rhythm) rhythmKills();
     if (drill) drillKills();

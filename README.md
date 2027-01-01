@@ -78,6 +78,11 @@ until you leave.
 Any of them can have the spike already planted: point at a bomb site and press G in the editor, and say in the menu how long until it
 explodes. In an attack drill it is yours, and they come to defuse it; in a defense drill it is theirs, and only defusing it (hold 4) wins.
 
+To train where to aim before an enemy shows up, N draws an orange line at every place around you where an angle opens: where a head would first
+be seen from where you stand, at its height, with the distance and the side it comes out to. They follow you as you move. V marks a pixel of your own: the
+place you are in, which becomes a ring on the floor, and the point under the crosshair, which shows when you stand in the ring; V again on it takes it
+out. They work with or without a drill, are in the options of the Match page, and your marks are saved in `pixels/`, a file for each map.
+
 Some pieces of a map move or break, as in the game: on Ascent, the doors of A and B start open and F at their switch ("Use Object" in the
 Controls page) closes and opens them, bullets turn them red and then destroy them, and the plates in mid and the glass of A break. Each round puts everything back.
 
