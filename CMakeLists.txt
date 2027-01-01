@@ -47,6 +47,7 @@ add_library(val_rules STATIC
   src/game/maps/ways.cpp
   src/game/modes/narration.cpp
   src/game/modes/training.cpp
+  src/game/modes/training_log.cpp
   src/game/player/footsteps.cpp
   src/game/player/movement.cpp
   src/game/rhythm/auto_map.cpp
@@ -169,6 +170,7 @@ add_executable(ValEngine WIN32
   src/app/setup.cpp
   src/app/simulation.cpp
   src/app/test_run.cpp
+  src/app/training_log_play.cpp
   src/app/training_play.cpp
   src/app/updates.cpp
   src/app/window.cpp

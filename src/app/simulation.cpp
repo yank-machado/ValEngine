@@ -189,7 +189,9 @@ void App::leaveFallZones() {
         fell |= p.x > q.min.x && p.x < q.max.x && p.y > q.min.y && p.y < q.max.y && p.z < q.max.z
             && p.z + player.height > q.min.z;
     }
-    if (fell || p.z < bottom) backToStart();
+    if (!fell && p.z >= bottom) return;
+    logError("fall", "The player fell out of the map", &p);
+    backToStart();
 }
 
 void App::placeCamera() {

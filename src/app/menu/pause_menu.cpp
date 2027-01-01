@@ -135,6 +135,7 @@ void App::matchPage() {
         kit.beginList("options", MenuKit::kUnderSubtabs);
         kit.section("DRILLS");
         drillRows();
+        trainingRows();
         return kit.endList();
     }
     if (rhythm) {
@@ -144,6 +145,7 @@ void App::matchPage() {
     if (takesDrills()) return drillsPage();
     kit.beginList("match", MenuKit::kUnderSubtabs);
     rangeRows();
+    trainingRows();
     kit.endList();
 }
 

@@ -37,6 +37,7 @@ void App::drawHud() {
         if (const float dark = darkness(); dark > 0) gameHud.art.rect({0, 0}, {gameHud.art.width(), 1080}, {0, 0, 0, dark});
         if (!rhythm) hudGame();
         hudTop();
+        hudShots();
         gameHud.drawVersion(options.version);
         hudChat();
         if (valid[ActScoreboard]) hudBoard();

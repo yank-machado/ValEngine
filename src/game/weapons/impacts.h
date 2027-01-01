@@ -43,7 +43,15 @@ public:
     void endOfPart(const std::string& effect);
     float deviation = 0;
     int lastSurface = -1, lastTable = -1;
+    // What is wrong in a wall that a bullet touched, until someone reads it.
+    struct Trouble {
+        enum Kind { NoSurface, NoEffect, NotDrawn } kind;  // NotDrawn: nothing is seen there, or it is far from it
+        int surface = 0;
+        Vec3 at;
+    };
+    std::vector<Trouble> troubles;
 private:
+    void complain(const Trouble& t);
 
     // The collision model does not always match the drawn one. On the frame of the shot the camera is on the bullet's line, so
     // the depth of that pixel tells where the drawn wall is; the answer arrives on the next frame.

@@ -15,6 +15,7 @@
 #include "app/program.h"
 #include "app/rhythm/hit_sounds.h"
 #include "app/rhythm/rhythm_stage.h"
+#include "app/training_log_play.h"
 #include "app/window.h"
 #include "engine/audio/sound.h"
 #include "engine/render/glass.h"
@@ -150,9 +151,36 @@ private:
     void beginTraining();  // the numbers of the scoreboard are at zero, or the difficulty changed
     void keepTraining();  // what was done so far
     void watchTraining();  // once per frame, before the shots
+    void watchTargets();
     std::string trainingPlace() const;  // empty: nothing here is training
     std::string trainingLevel() const;
     void trainingPage();
+
+    // training_log_play.cpp: the detailed log, and the last shots explained on the screen
+    std::string logPlace() const;  // empty: nothing is written
+    void beginLog(const std::string& when);
+    void endLog();
+    void forgetTargets();
+    void hideTarget(LoggedTarget& target, bool isAlive);
+    LoggedTarget& targetOf(size_t who);  // who: place in Bots::list
+    AimOffset offsetOf(size_t who) const;
+    AimOffset nearestSeen() const;
+    bool tellsShots() const;
+    bool logLooks() const;
+    void logTarget(size_t who, bool isAlive, bool seen);
+    std::array<std::pair<const char*, const std::string*>, 9> failures() const;  // the error of each part; empty: none
+    void logError(const char* of, const std::string& text, const Vec3* at = nullptr, int surface = -1);
+    void logErrors();
+    void logFrame();
+    void logMark();
+    void struck(const Hit& hit);
+    ShotStory askShot(bool fights) const;  // before the damage is done. fights: there is someone to hit
+    void tellShot(const ShotStory& story, const std::vector<LoggedHit>& hits);
+    void logKnife(const Hit& hit);
+    void logEnemyShot(const BotShot& shot);
+    void logDeath(const BotShot& shot);
+    void hudShots();
+    void trainingRows();
 
     // simulation.cpp: keys, movement and weapon
     void readKeys();
@@ -458,6 +486,8 @@ private:
     Scoreboard scoreboard;
     ReactionClock reactions;
     Training training;
+    TrainingRecord record;
+    double inputAt = 0;  // when the keys of this frame were read
     std::vector<Agent> agents;
     std::string agentInUse = "Wushu", agentLoading;  // Wushu: the name Jett has in the files
     std::future<std::shared_ptr<const Hands>> handsLoad;

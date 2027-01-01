@@ -15,7 +15,11 @@ static std::string clockNow() {
     return text;
 }
 
-void App::startTraining() { training.keepIn((test.on ? test.folder : dataFolder.parent_path()) / L"training.txt"); }
+void App::startTraining() {
+    const std::filesystem::path folder = test.on ? test.folder : dataFolder.parent_path();
+    training.keepIn(folder / L"training.txt");
+    record.log.keepIn(folder / L"logs");
+}
 
 std::string App::trainingPlace() const {
     if (rhythm || editor || level.isMenu || !mode->hasBots(settings)) return {};
@@ -27,38 +31,51 @@ std::string App::trainingPlace() const {
 std::string App::trainingLevel() const { return level.isSkinsRange ? "" : kRanks[size_t(std::clamp(int(settings.botsRank), 0, int(kRanks.size()) - 1))].name; }
 
 void App::beginTraining() {
-    reactions.clear();
-    training.begin(clockNow(), trainingPlace(), trainingLevel());
+    const std::string when = clockNow();
+    training.begin(when, trainingPlace(), trainingLevel());
+    beginLog(when);
 }
 
 void App::keepTraining() { training.take(scoreboard, deaths, matchTime); }
 
 // An enemy is seen when its head or one side of its chest is on the screen with nothing before it.
 void App::watchTraining() {
-    if (training.now().place.empty()) return;
-    if (const std::string now = trainingLevel(); now != training.now().level) {
+    const bool trains = !training.now().place.empty();
+    if (const std::string now = trainingLevel(); trains && now != training.now().level) {
         keepTraining();
-        training.split(clockNow(), now);
+        const std::string when = clockNow();
+        training.split(when, now);
+        beginLog(when);
     }
-    if (!alive || !botsActive()) return reactions.clear();
+    if (logPlace() != record.place) beginLog(clockNow());  // it was turned on or off
+    logMark();
+    watchTargets();
+    logFrame();
+}
+
+void App::watchTargets() {
+    if (!alive || !botsActive()) return forgetTargets();
     const float across = std::tan(camera.fovH * .00872664626f), up = across * 9 / 16;  // as in cameraMatrix
     const float wide = up * renderer.aspect();
     const Vec3 ahead{std::cos(camera.yaw) * std::cos(camera.tilt), std::sin(camera.yaw) * std::cos(camera.tilt), std::sin(camera.tilt)};
-    const Vec3 left{-std::sin(camera.yaw), std::cos(camera.yaw), 0}, top = cross(ahead, left);
+    const Vec3 side{-std::sin(camera.yaw), std::cos(camera.yaw), 0}, top = cross(ahead, side);
     const auto seen = [&](const Vec3& p) {
         const Vec3 d = p - camera.eye;
-        const float far = dot(d, ahead);
-        return far > 1 && std::abs(dot(d, left)) < far * wide && std::abs(dot(d, top)) < far * up && level.world().sees(camera.eye, p);
+        const float deep = dot(d, ahead);
+        return deep > 1 && std::abs(dot(d, side)) < deep * wide && std::abs(dot(d, top)) < deep * up && level.world().sees(camera.eye, p);
     };
     constexpr float kChest = 35, kSide = 18;  // under the head, and from the middle
+    const bool looksAtAll = logLooks();
     for (size_t k = 0; k < bots.list.size(); k++) {
         const Bot& b = bots.list[k];
         bool shows = false;
-        if (b.alive && reactions.waits(k)) {
+        const bool looks = looksAtAll || reactions.waits(k);
+        if (b.alive && looks) {
             const Vec3 head = b.j.pos + Vec3{0, 0, bots.head(b)}, chest = head - Vec3{0, 0, kChest};
-            shows = seen(head) || seen(chest + left * kSide) || seen(chest - left * kSide);
+            shows = seen(head) || seen(chest + side * kSide) || seen(chest - side * kSide);
         }
         reactions.watch(k, b.alive, shows, matchTime);
+        if (looks || !b.alive) logTarget(k, b.alive, shows);
     }
 }
 

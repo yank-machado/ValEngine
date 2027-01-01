@@ -3,6 +3,7 @@
 #include "engine/render/shader.h"
 #include <algorithm>
 #include <random>
+#include <utility>
 #include <cctype>
 #include <imgui_impl_dx11.h>
 #include <imgui_impl_win32.h>
@@ -299,6 +300,7 @@ bool App::frame() {
     alive = life > 0;
     // The menus change what is open during the frame; the decisions of this frame use what was open at its start.
     const bool isPlaying = playing();
+    inputAt = now();
     readKeys();
     drillKeys();
     if (rhythm) {
@@ -364,7 +366,11 @@ bool App::frame() {
         testStrip();
         testFinish();
     }
-    if (renderer.present()) return true;
+    if (!record.picture.empty()) renderer.saveBmp(std::exchange(record.picture, {}).wstring());
+    if (renderer.present()) {
+        record.latency = (now() - inputAt) * 1000;
+        return true;
+    }
     message(renderer.error(), "Video error", MB_ICONERROR);
     return false;
 }
@@ -372,6 +378,7 @@ bool App::frame() {
 void App::close() {
     if (ui.ready) chatMatch();
     keepTraining();
+    endLog();
     sound.muteAll();
     if (!ui.unattended) ClipCursor(nullptr);
     const bool saved = test.on || saveSettings(settings, settingsFile);

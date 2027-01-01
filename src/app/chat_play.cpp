@@ -26,9 +26,7 @@ void App::updateChat() {
 }
 
 void App::chatErrors() {
-    const std::pair<const char*, const std::string*> all[]{{"Weapon", &weaponError}, {"Knife", &knifeError}, {"Bots", &botsError}, {"Bullet marks", &impactsError},
-        {"Kill banner", &bannerError}, {"Interface", &hudError}, {"Spike", &spikeError}, {"Abilities", &abilitiesError}, {"Sound", &soundError}};
-    for (const auto& [name, error] : all) chat.error(name, *error, time);
+    for (const auto& [name, error] : failures()) chat.error(name, *error, time);
     chat.notice(weaponNotice, reader, time);
 }
 

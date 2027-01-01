@@ -1,5 +1,6 @@
 // Reaction time, and what is kept of each training session.
 #include "game/modes/training.h"
+#include "game/modes/training_log.h"
 #include <cmath>
 #include <cstdio>
 #include <fstream>
@@ -94,8 +95,56 @@ static void testSessions() {
     std::filesystem::remove(file);
 }
 
+static std::string whole(const std::filesystem::path& file) {
+    std::ifstream in(file);
+    return {std::istreambuf_iterator<char>(in), {}};
+}
+
+static void testLog() {
+    verifies("a line", LogLine("x").number("a", 1.5).number("b", 2).number("c", -.0001).number("d", std::nan("")).flag("e", true).text("f", "a\"b\\\n").list("g", {1, -2.25}).done()
+        == R"({"type":"x","a":1.5,"b":2,"c":0,"d":null,"e":true,"f":"a\"b\\\u000a","g":[1,-2.25]})");
+    verifies("whole numbers keep their zeros", LogLine::written(100, 0) == "100" && LogLine::written(100, 2) == "100");
+    const auto is = [](const char* a, const char* b) { return a && std::string(a) == b; };
+    verifies("why", is(whyOf(3, 3, 3, true), "hit") && is(whyOf(2, 0, 0, true), "luck") && is(whyOf(0, 3, 3, true), "spread") && is(whyOf(0, 0, 3, true), "recoil")
+        && is(whyOf(0, 0, 0, true), "aim") && !whyOf(0, 0, 0, false));
+    verifies("part of them", partOf({5, 1, 3, 2, 4}, .5) == 3 && partOf({5, 1, 3}, 1) == 5 && partOf({}, .5) == 0);
+
+    const auto folder = std::filesystem::temp_directory_path() / "val_training_log_tests";
+    std::filesystem::remove_all(folder);
+    TrainingLog log;
+    log.keepIn(folder);
+    log.add(LogLine("lost"), 1);
+    log.open("2027-01-01 10:00:00", LogLine("session").number("version", 1), 100);
+    log.addAt(LogLine("aim"), 100.5, 101);
+    log.close();
+    verifies("without a shot there is no file", !std::filesystem::exists(folder));
+    log.open("2027-01-01 10:00:00", LogLine("session").number("version", 1), 100);
+    log.addAt(LogLine("aim"), 100.5, 101);
+    log.keep();
+    log.add(LogLine("shot").number("n", 1), 101.25);
+    log.close();
+    const auto file = folder / "2027-01-01_10-00-00.jsonl";
+    verifies("the lines, with their time", whole(file) == "{\"type\":\"session\",\"t\":0,\"version\":1}\n{\"type\":\"aim\",\"t\":0.5}\n{\"type\":\"shot\",\"t\":1.25,\"n\":1}\n");
+    log.open("2027-01-01 10:00:00", LogLine("session"), 0);
+    log.keep();
+    log.close();
+    verifies("two in the same second", std::filesystem::exists(folder / "2027-01-01_10-00-00_2.jsonl") && whole(file).size() > 50);
+    std::ofstream(folder / "notes.jsonl") << "mine";
+    for (int k = 0; k < int(TrainingLog::kSessions); k++) {
+        char when[32];
+        std::snprintf(when, sizeof when, "2027-01-02 10:00:%02d", k);
+        log.open(when, LogLine("session"), 0);
+        log.keep();
+    }
+    log.close();
+    verifies("only the newest ones stay, and nothing else is deleted", !std::filesystem::exists(file) && std::filesystem::exists(folder / "2027-01-02_10-00-00.jsonl")
+        && std::filesystem::exists(folder / "notes.jsonl"));
+    std::filesystem::remove_all(folder);
+}
+
 int main() {
     testReactions();
+    testLog();
     testSessions();
     std::printf("%d failures\n", failures);
     return failures != 0;

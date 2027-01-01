@@ -103,7 +103,7 @@ void App::respawn() {
     life = kFullLife;
     parts.reset();
     bots.list.clear();
-    reactions.clear();
+    forgetTargets();
     bots.shots.clear();
     bots.steps.clear();
     if (drill) drill->playerBack();
@@ -166,17 +166,24 @@ void App::hitEffect(const Hit& hit, const Vec3& at, const Vec3& dir, float fallo
 
 void App::playerShot(std::vector<Bullet>& bullets, const Damage& damage, bool isNew) {
     if (rhythm) return rhythmShot(bullets);
-    if (!botsActive() || (drill && drill->wait() > 0)) return parts.hit(bullets, damage);
+    const bool fights = botsActive() && !(drill && drill->wait() > 0);
+    const ShotStory story = isNew ? askShot(fights) : ShotStory{};
+    if (!fights) {
+        tellShot(story, {});
+        return parts.hit(bullets, damage);
+    }
+    std::vector<LoggedHit> hits;
     bool body = false, head = false;
     int dead = 0;
     std::vector<std::pair<Hit, bool>> kills;  // through a wall or not
     for (Bullet& b : bullets) {
         const Hit c = bots.shoot(b.from, b.dir, b.path.until, damage, drawAlpha, &b.path, bullets.size() > 1);
         scoreboard.shot(c, std::exchange(isNew, false));
-        if (c.found) reactions.hit(size_t(c.who), matchTime, scoreboard.reactions);
         b.didHit = c.found;
         b.hitAt = c.dist;
         if (!c.found) continue;
+        struck(c);
+        hits.push_back({c, b.path.left(c.dist) < 1});
         hitEffect(c, b.from + b.dir * c.dist, b.dir, damage.falloff(c.dist) * b.path.left(c.dist));
         (c.region == Head ? head : body) = true;
         dead += c.killed;
@@ -185,6 +192,7 @@ void App::playerShot(std::vector<Bullet>& bullets, const Damage& damage, bool is
         kills.emplace_back(c, b.path.left(c.dist) < 1);
     }
     parts.hit(bullets, damage);
+    tellShot(story, hits);
     if (head || body) sound.play(botRenderer.sounds[head ? 1 : 0]);
     if (dead) {
         celebrateKill(weapon, head);
@@ -210,6 +218,7 @@ void App::knifeSwing(const KnifeSwing& g, int which) {
     }
     knife.struck();
     scoreboard.kill(c);
+    logKnife(c);
     hitEffect(c, where, knifeDir, 1);
     sound.play(botRenderer.sounds[0]);
     if (c.killed) {
@@ -276,6 +285,7 @@ void App::suffer(const Vec3& eye) {
                 const Vec3 at = b.from + b.dir * touch.dist, off = at - eye;
                 if (hasSound) surfaceSounds.impact(sound, touch.kind, touch.surface, std::sqrt(dot(off, off)), sideOf(at, eye));
             }
+        logEnemyShot(b);
         if (b.damage <= 0 || life <= 0) continue;
         life -= b.damage;
         player.tag(b.wall ? Tag::ThroughWall : Tag::Bullet);
@@ -283,6 +293,7 @@ void App::suffer(const Vec3& eye) {
         gameHud.hurt(b.from, time);
         if (narrates()) narrator.say(sound, life > 0 ? narration.hurt(b.damage) : narration.died());
         if (life <= 0) {
+            logDeath(b);
             die(b.region, d * (-1 / n));
             chat.death(fighter(b.agent).name, b, time);
             gameHud.killed({fighter(b.agent), fighter(-1), gunName(b.gun), b.region == Head, b.wall}, time);

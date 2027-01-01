@@ -269,13 +269,19 @@ void Impacts::takeMeasure(Renderer& v, const Camera& cam) {
     fresh_.clear();
 }
 
+void Impacts::complain(const Trouble& t) {
+    if (troubles.size() < 16) troubles.push_back(t);
+}
+
 void Impacts::respond(Renderer& v) {
     if (measuring_.empty()) return;
     float z[kMeasures]{};
+    bool answered = false;
     if (std::any_of(measuring_.begin(), measuring_.end(), [](const Pending& b) { return b.px >= 0; }))
         if (D3D11_MAPPED_SUBRESOURCE m{}; SUCCEEDED(v.ctx()->Map(recovery_.Get(), 0, D3D11_MAP_READ, 0, &m))) {
             std::memcpy(z, m.pData, sizeof z);
             v.ctx()->Unmap(recovery_.Get(), 0);
+            answered = true;
         }
     for (Pending& b : measuring_) {
         if (b.px >= 0 && z[b.px] > 1e-6f) {
@@ -284,8 +290,8 @@ void Impacts::respond(Renderer& v) {
                 deviation = d - b.dist;
                 b.dist = d;
                 b.p = b.eye + b.dir * d;
-            }
-        }
+            } else complain({Trouble::NotDrawn, b.surface, b.p});
+        } else if (b.px >= 0 && answered) complain({Trouble::NotDrawn, b.surface, b.p});
         addMark(b);
     }
     measuring_.clear();
@@ -302,6 +308,8 @@ void Impacts::addMark(const Pending& b) {
     int category = b.kind == Touch::First ? a.category : FirstStops + int(b.kind) - int(Touch::FirstStops);
     auto i = o.lines.find({category, surface});
     if (i == o.lines.end() && b.kind == Touch::FirstStops) i = o.lines.find({category = a.category, surface});
+    if (!surface) complain({Trouble::NoSurface, surface, p});
+    else if (i == o.lines.end() && b.kind <= Touch::FirstStops) complain({Trouble::NoEffect, surface, p});
     // no defined type: concrete (our choice), but nothing comes out of a surface that has no such effect
     if (i == o.lines.end() && b.kind > Touch::FirstStops && surface) return;
     if (i == o.lines.end()) i = o.lines.find({category = b.kind == Touch::First ? a.category : category, 1});
