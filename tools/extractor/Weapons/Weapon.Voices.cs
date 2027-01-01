@@ -5,8 +5,9 @@ using CUE4Parse.UE4.Assets.Objects.Properties;
 using CUE4Parse.UE4.Objects.Core.Misc;
 using System.Collections.Concurrent;
 
-// The narration, always in English: the lines of the announcer and those of each agent, by the moment the game says them. Each agent
-// has a voice component whose tables tie a moment to a sound; the newest one, which the character uses, inherits from the old ones.
+// The narration, in English or else in the language installed: the lines of the announcer and those of each agent, by the moment
+// the game says them. Each agent has a voice component whose tables tie a moment to a sound; the newest one, which the character
+// uses, inherits from the old ones.
 // voices/<agent>.voices holds what one hears of one's own agent, <agent>.enemy.voices what one hears of an enemy (almost nothing, as in
 // the game), Announcer.voices the announcer: "TVO1"; how many lines; for each one, the moment and then its sound, as in the surfaces.
 sealed partial class Weapon {
@@ -117,6 +118,8 @@ sealed partial class Weapon {
             var voices = reader.Voices(e).Where(v => v.Variants.Count > 0).ToList();
             if (voices.Count > 0) read.Add((moment, voices));
         }
+        // of an enemy almost nothing is heard, but someone without a single line is a reading that failed
+        if (!enemy && lines.Count > 0 && read.Count == 0) throw new InvalidDataException("none of the lines has its audio in the installed game");
         var tmp = output + ".parcial";
         using (var w = new BinaryWriter(new BufferedStream(File.Create(tmp), 1 << 20))) {
             w.Write(System.Text.Encoding.ASCII.GetBytes(VoicesVersion));
