@@ -31,6 +31,9 @@ Python 3.9 or later, nothing to install. The logs are of each person and never g
 | `spread of covered` large | Each flick ends in a different place: it weighs more than the speed | Same distance, same target, many times; only then vary | Study [2] |
 | `reaction` (here; the one in the log is until the first bullet that hits) | From the target in sight to the crosshair moving. Changes little with training | Look at what comes before: pre-aim and the place to hold | Study [2] |
 | `first shots: moving`, `random: moving` | Shot before stopping: the cone opens | Move sideways, tap the opposite key, one bullet, and only then the next. First against a wall, looking at the marks | Practice [4], Riot's times [5] |
+| `stopping`: `shot too early` | The first shot after letting go of a key came while the player was still slowing down | Wait for the stop: one bullet at a time, against a wall, slower than is comfortable | Our reading |
+| `stopping`: `walking the other way` | The opposite key was held for so long that it already moved the player | A tap, not a hold | Our reading |
+| `right button`: `sight still opening` | The shot came before the sight was open, and counts as one from the hip | Right button first, then the shot, and keep it down until the last bullet of the spray. As a toggle, this line means nothing | Our reading |
 | `random: long spray` | The burst went on after the cone opened | Bursts of 3 to 5 and stop, at medium range; single bullets when far | Practice [6] |
 | `recoil not controlled` | The crosshair was on the target and the recoil took the bullet away | One weapon at a time, against a wall: pull down in the first bullets, and only then the side | Practice [7] |
 | `aim or recoil in a spray` | The log cannot tell the two apart | Look at `by bullet of the burst`: if the first bullet hits and the next do not, it is the recoil | Our reading |
@@ -49,6 +52,7 @@ main drill, and measure again after about five sessions.
 
 ## Limits
 
+- It is for hands. Whoever plays with a program that presses keys gets no advice from it, and no number here is meant to set one up.
 - "Without the random part" fires the same ray again in this engine. It explains a bullet here, not one of a match of VALORANT.
 - `input to image` is the latency of the program. The mouse and the monitor add theirs, which only a camera or a sensor measures.
 - The angle to the head changes with the mouse and with the steps of both. The start of the movement is taken from the turn of the view

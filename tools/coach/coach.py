@@ -18,6 +18,10 @@ MOVING = .1        # opening of the movement, in degrees, that counts as shootin
 LONG_BURST = 6     # from this bullet on, it is a long spray
 MOVES = 15         # degrees per second: the crosshair started to move
 TINY = 1e-6
+STOPPED = .6       # seconds: a first shot later than this after letting go of a key has nothing to do with that stop
+WALKED = .1        # seconds a key has to be down to count as walking, and not as the tap that stops
+RISES = 30         # cm/s above the slowest moment: the opposite key already moves the player
+OPPOSITE = {"left": "right", "right": "left", "forward": "back", "back": "forward"}
 CELL = 300         # cm: enemies seen this close to each other are the same place
 
 
@@ -126,6 +130,35 @@ def fights_of(lines):
     return fights
 
 
+def stops_of(lines):
+    """Each first shot after letting go of a movement key: (shot, what went wrong or None).
+    Shooting early and holding the opposite key for too long both open the cone: the speed still falling or rising again tells them apart."""
+    stops, down, last = [], {}, None
+    for line in lines:
+        kind, t = line["type"], line.get("t", 0)
+        if kind in ("pause", "restart"):  # keys may change with the game stopped
+            down, last = {}, None
+        elif kind == "input" and line.get("action") in OPPOSITE:
+            key = line["action"]
+            if line.get("down"):
+                down[key] = t
+                if last and key != OPPOSITE[last["key"]]:  # walks again, or another way
+                    last = None
+            elif key in down:
+                since = down.pop(key)
+                if not (last and key == OPPOSITE[last["key"]]) and t - since >= WALKED:
+                    last = {"key": key, "up": t, "speeds": []}
+        elif kind == "aim" and last and line.get("speed") is not None:
+            last["speeds"].append(line["speed"])
+        elif kind == "shot":
+            if last and not line.get("burst", 0) >= 1 and line.get("ground") is not False and t - last["up"] <= STOPPED:
+                v = last["speeds"]
+                rising = len(v) > 1 and v[-1] > min(v) + RISES
+                stops.append((line, None if cone(line, 1) <= MOVING else "walking the other way" if rising else "shot too early"))
+            last = None  # only the first shot of each stop
+    return stops
+
+
 def places_of(fights):
     """Where the crosshair was farthest from the enemies that showed up, in cm of the map."""
     cells = defaultdict(list)
@@ -215,6 +248,22 @@ def measure(lines, broken=0):
     out["by weapon"] = table(lambda s: s.get("weapon"))
     out["by third of the session"] = table(lambda s: 1 + min(2, int(3 * s.get("t", 0) / max(length, TINY))))
 
+    # --- stopping, and the right button ---
+    stops = stops_of(lines)
+    out["stopping"] = {"first shots after a stop": len(stops), "still": share(sum(w is None for _, w in stops), len(stops)),
+                       "not still because of": dict(Counter(w for _, w in stops if w).most_common())}
+    sights, pressed = defaultdict(lambda: defaultdict(list)), False
+    for s in lines:
+        if s["type"] in ("pause", "restart"):
+            pressed = False
+        elif s["type"] == "input" and s.get("action") == "aim":
+            pressed = bool(s.get("down"))
+        elif s["type"] == "shot" and not s.get("alt") and (s.get("target") or s.get("hit")):
+            how = "sight open" if s.get("ads") else "sight still opening" if pressed else "hip"
+            sights[s.get("weapon") or "?"][how + (", first bullet" if s.get("burst", 0) < 1 else ", spray")].append(s)
+    out["right button"] = {gun: {k: {"hit": hit(g), "head": heads(g)} for k, g in sorted(groups.items())}
+                           for gun, groups in sorted(sights.items()) if any(k.startswith("sight") for k in groups)}
+
     # --- what came from the other side, and from the computer ---
     wounds = [e for e in kinds["enemy_shot"] if e.get("damage")]
     out["taken"] = {"deaths": len(kinds["death"]), "deaths to someone out of sight": sum(d.get("visible") is False for d in kinds["death"]),
@@ -229,7 +278,7 @@ def measure(lines, broken=0):
     }
     out["errors"] = dict(Counter(f"{e.get('of', '?')}: {e.get('text', '')}" for e in kinds["error"]).most_common(20))
     out["marks"] = [{k: m.get(k) for k in ("t", "pos", "image")} for m in kinds["mark"]]
-    out["few cases"] = [n for n, k in (("first movement", len(covered)), ("first shots", len(first)), ("shots", len(aimed))) if k < FEW]
+    out["few cases"] = [n for n, k in (("first movement", len(covered)), ("first shots", len(first)), ("shots", len(aimed)), ("stopping", len(stops) or FEW)) if k < FEW]
     return out
 
 
