@@ -34,8 +34,8 @@ void App::testSettings() {
     if (has('m')) settings.showChat = 0;
     if (has('b')) settings.killBanner = 0;
     settings.botsShoot = has('a');
-    if (!test.crosshairCode.empty() && !parseCode(test.crosshairCode, settings.crosshairs[0], crosshairNotice))
-        std::ofstream(test.folder / L"crosshair.txt") << crosshairNotice;
+    if (std::string why; !test.crosshairCode.empty() && !parseCode(test.crosshairCode, settings.crosshairs[0], why))
+        std::ofstream(test.folder / L"crosshair.txt") << why;
     settings.musicVideo = settings.editorVideo = test.songVideo;
     if (test.tab >= 0) {
         page = std::min(test.tab, kPages - 1);
