@@ -64,6 +64,8 @@ int App::run(HINSTANCE instance) {
     bool isOpen = false;
     whileLoading({[&] { isOpen = loadLevel(); }, [&] { startGear(); }});
     if (!isOpen || !startRhythm()) return 1;
+    // it uses the video: never in the threads above, while the window is being drawn with it
+    if (level.hasMap && !level.isBackdrop) parts.init();
     mode = makeGameMode(level);
     kit.say = [this](MenuKit::Cue cue) { say(cue); };
     pictures.init(renderer.dev(), dataFolder / L"icons");
@@ -166,7 +168,6 @@ bool App::loadLevel() {
         if (level.hasMap) {
             startFromMap(level);
             findWays();
-            parts.init();
         }
         dropDrawnMap();
     }
