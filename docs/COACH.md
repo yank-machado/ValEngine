@@ -1,6 +1,6 @@
 # Coach
 
-How a training log becomes advice. `tools/coach/coach.py` measures, and this page says what each number means, what to train for it and
+How a [training log](TRAINING_LOG.md) becomes advice. `tools/coach/coach.py` measures, and this page says what each number means, what to train for it and
 where that comes from. Whoever gives the advice, a person or Claude, follows it instead of inventing numbers.
 
 ```powershell
@@ -29,7 +29,7 @@ Python 3.9 or later, nothing to install. The logs are of each person and never g
 | `stops short` high | The first movement ends before the head, and the correction costs time | Flicks on still targets, faster than is comfortable, letting some miss, until the first movement gets there | Study [2] |
 | `goes past` high | The first movement goes beyond the head | The same flicks, slower, looking at the head and not at the crosshair; then bring the speed back | Practice [3] |
 | `spread of covered` large | Each flick ends in a different place: it weighs more than the speed | Same distance, same target, many times; only then vary | Study [2] |
-| `reaction` | From the target in sight to the crosshair moving. Changes little with training | Look at what comes before: pre-aim and the place to hold | Study [2] |
+| `reaction` (here; the one in the log is until the first bullet that hits) | From the target in sight to the crosshair moving. Changes little with training | Look at what comes before: pre-aim and the place to hold | Study [2] |
 | `first shots: moving`, `random: moving` | Shot before stopping: the cone opens | Move sideways, tap the opposite key, one bullet, and only then the next. First against a wall, looking at the marks | Practice [4], Riot's times [5] |
 | `random: long spray` | The burst went on after the cone opened | Bursts of 3 to 5 and stop, at medium range; single bullets when far | Practice [6] |
 | `recoil not controlled` | The crosshair was on the target and the recoil took the bullet away | One weapon at a time, against a wall: pull down in the first bullets, and only then the side | Practice [7] |
@@ -37,8 +37,9 @@ Python 3.9 or later, nothing to install. The logs are of each person and never g
 | `aim`, on the first bullet | The crosshair was off the target | `right` and `up` of `first shots` say to which side | Our reading |
 | `seen to first shot` long, and `reaction` normal | Takes long to confirm or to correct | Trust the first movement: shoot when it arrives, with a limit of time in the drill | Our reading |
 | Last `third of the session` worse | Tired, or no longer paying attention | Shorter sessions. Worse only in the first third is lack of warming up | Study [8] |
-| `deaths: to someone out of sight` | Exposed to more than one place at once | Clear one corner at a time; a drill of the editor with fewer bots | Our reading |
-| `perf` with high p99, or `errors` | The computer or the map got in the way | Solve this before judging the aim: those moments do not count | Our reading |
+| `farthest places` | Where on the map the enemy comes out far from the crosshair | Repeat the drill of that place, or make one with few bots there | Practice [1] |
+| `deaths to someone out of sight`, `hits from someone out of sight` | Exposed to more than one place at once | Clear one corner at a time; a drill of the editor with fewer bots | Our reading |
+| `computer` with many `stutters` or a slow frame, or `errors` | The computer or the map got in the way | Solve this before judging the aim: those moments do not count | Our reading |
 
 ## How long
 
@@ -49,7 +50,7 @@ main drill, and measure again after about five sessions.
 ## Limits
 
 - "Without the random part" fires the same ray again in this engine. It explains a bullet here, not one of a match of VALORANT.
-- The latency in the log is that of the program. The mouse and the monitor add theirs, which only a camera or a sensor measures.
+- `input to image` is the latency of the program. The mouse and the monitor add theirs, which only a camera or a sensor measures.
 - The angle to the head changes with the mouse and with the steps of both. The start of the movement is taken from the turn of the view
   alone, but `covered` also has the steps in it: trust it more in drills where nobody runs.
 - The studies measured still targets on a screen, without recoil or anyone shooting back.

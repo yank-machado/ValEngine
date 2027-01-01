@@ -14,23 +14,26 @@ def session(covers=1.0, moving=0.0, roll_takes=0.0, height=0.0, targets=40, seed
     """covers: how much of the way the first movement covers; moving: opening of the movement; roll_takes: share of the shots
     that only the random part took off the target; height: how much above the crosshair the head is when it is seen."""
     rng = random.Random(seed)
-    lines = [{"type": "session", "t": 0, "map": "Ascent", "drill": "made up"}]
+    lines = [{"type": "session", "t": 0, "version": 1, "map": "Ascent", "place": "made up", "level": "Gold"}]
     t = 0.0
     for who in range(targets):
         t += 1
         right = rng.choice((-1, 1)) * rng.uniform(4, 8)
-        lines.append({"type": "target", "event": "seen", "t": t, "id": who, "right": right, "up": height, "dist": 20})
+        lines.append({"type": "seen", "t": t, "id": who, "off": [right, height], "dist": 2000, "pos": [0, 0, 0], "from": [2000, 0, 160]})
         for k in range(61):  # waits 0.2 s, turns for 0.15 s, stops
             s = k / 120
-            done = covers * (3 * x * x - 2 * x ** 3 if (x := min(1, max(0, (s - .2) / .15))) else 0)
-            lines.append({"type": "aim", "t": t + s, "id": who, "yaw": right * done, "pitch": height * done,
-                          "right": right * (1 - done), "up": height * (1 - done)})
+            x = min(1, max(0, (s - .2) / .15))
+            done = covers * (3 * x * x - 2 * x ** 3)
+            lines.append({"type": "aim", "t": t + s, "yaw": right * done, "pitch": height * done, "target": who,
+                          "off": [right * (1 - done), height * (1 - done)], "dist": 2000})
         t += .5
         taken = rng.random() < roll_takes
-        lines.append({"type": "shot", "t": t, "weapon": "Vandal", "burst": 0, "cone": {"shots": .25, "move": moving, "total": .25 + moving},
-                      "aim": {"id": who, "right": right * (1 - covers), "up": 0, "dist": 20}, "hit": not taken,
-                      "region": None if taken else "head", "hitNoRoll": True, "hitAim": True})
-        lines.append({"type": "target", "event": "hidden" if taken else "dead", "t": t + .01, "id": who})
+        lines.append({"type": "shot", "t": t, "weapon": "Vandal", "burst": 0, "cone": [.25, moving, .25 + moving],
+                      "target": {"id": who, "off": [right * (1 - covers), 0], "head_radius": .4, "dist": 2000},
+                      "hit": None if taken else {"id": who, "region": "head", "damage": 160, "killed": True, "dist": 2000},
+                      "without_roll": "head", "aim_only": "head", "why": "spread" if taken else "hit"})
+        # as in the game: the time is the last one in view, before the shot of the line above
+        lines.append({"type": "hidden", "t": t - .005, "id": who, "alive": taken})
     return lines
 
 
@@ -58,11 +61,19 @@ class Coach(unittest.TestCase):
         self.assertAlmostEqual(coach.measure(session(height=3))["targets"]["of that, head above the crosshair"], 3)
 
     def test_causes(self):
-        aim = {"id": 1}
-        self.assertEqual(coach.cause({"hit": True, "hitNoRoll": False, "aim": aim}), "lucky hit")
-        self.assertEqual(coach.cause({"hit": False, "hitNoRoll": False, "hitAim": True, "burst": 4, "aim": aim}), "recoil not controlled")
-        self.assertEqual(coach.cause({"hit": False, "hitNoRoll": False, "hitAim": False, "burst": 0, "aim": aim}), "aim")
-        self.assertEqual(coach.cause({"hit": False}), "no target in sight")
+        self.assertIsNone(coach.cause({"hit": {"region": "body"}, "why": "spread"}))
+        self.assertEqual(coach.cause({"hit": None, "why": "recoil", "burst": 4}), "recoil not controlled")
+        self.assertEqual(coach.cause({"hit": None, "why": "aim", "burst": 0}), "aim")
+        self.assertEqual(coach.cause({"hit": None, "why": "aim", "burst": 3}), "aim or recoil in a spray")
+        self.assertEqual(coach.cause({"hit": None, "why": "spread", "burst": 9, "cone": [1, 0, 1]}), "random: long spray")
+        self.assertIsNone(coach.cause({"hit": None, "why": None}))
+
+    def test_a_pause_is_not_a_slow_reaction(self):
+        lines = session(targets=2)
+        lines.insert(3, {"type": "pause", "t": 1.01, "seconds": 30})
+        for line in lines[4:]:
+            line["t"] += 30
+        self.assertAlmostEqual(coach.measure(lines)["targets"]["seen to first shot"], .5, places=2)
 
     def test_cut_and_empty(self):
         with tempfile.TemporaryDirectory() as d:
