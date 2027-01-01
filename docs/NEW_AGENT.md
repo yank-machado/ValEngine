@@ -70,7 +70,8 @@ These are in shared files but only know her. Make each one general when the next
 | `AbilityInput` | there is no second press with a target, such as a place on a map |
 
 An agent who holds no thing of its own has no `Held`, `Alone` nor `Tracer` in its `AbilitySet`, and an effect on the arms has `Hand:` and the
-bone as its point (`Reyna`, in `Weapon.Abilities.cs`).
+bone or the socket as its point (`Reyna`, in `Weapon.Abilities.cs`). In the world, the point `Viewer` turns the effect to who looks at it, and
+`Way` to where it was thrown.
 
 Things that stay in the world and are more than an effect (walls, turrets, traps), that hit an area, or that are aimed on the map do not exist yet. They are new pieces,
 and it is worth choosing the next agent knowing that one who smokes or moves costs much less than one who builds.

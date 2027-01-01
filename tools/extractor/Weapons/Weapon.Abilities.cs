@@ -1,3 +1,8 @@
+using CUE4Parse.UE4.Assets.Exports;
+using CUE4Parse.UE4.Assets.Exports.Animation;
+using CUE4Parse.UE4.Objects.UObject;
+using CUE4Parse.UE4.Objects.Core.Math;
+
 // What is seen and heard of the abilities of an agent. Goes only to the local data folder.
 sealed partial class Weapon {
     // "TRJ4"; textures; materials; paints; bones of the arms and of what the ability holds in front of them (names,
@@ -16,8 +21,12 @@ sealed partial class Weapon {
     enum From { Self, Place, Thrown }
     sealed record AbilityEvent(string Name, string Clip = "", string[]? Starts = null, string[]? Stops = null, From From = From.Self,
         string[]? Ends = null);
-    // Point: "Camera", "Ground" (the feet), "Held" (where it leaves the hands), "Hand:" and a bone of the arms; World: where the event says, and Ends turns it off
-    sealed record AbilityEffect(string Action, string File, string Point = "Camera", float Ahead = 0, float Scale = 1, bool World = false);
+    // Point: "Camera", "Ground" (the feet), "Held" (where it leaves the hands), "Hand:" and a bone or a socket of the arms.
+    // World: where the event says, and Ends turns it off. There, "Viewer" turns to who looks, with how fast the effect goes after it, and
+    // "Way" to where it was thrown.
+    // Turn: pitch, yaw and roll; Lag: seconds it waits; Enters: the numbers the FXC_ writes to it, by the seconds since it began
+    sealed record AbilityEffect(string Action, string File, string Point = "Camera", float Ahead = 0, float Scale = 1, bool World = false,
+        double[]? Turn = null, float Lag = 0, Dictionary<string, (float T, float V)[]>? Enters = null);
     // from the EffectAbilityVOComponent of the ability, or from the voice component of the character
     sealed record AbilityLine(string Sound, string[] Events, int Priority, float Delay = 0, float Patience = 0);
     // Held, Alone and Tracer: null for who holds no thing of its own and throws nothing that leaves a trail
@@ -108,13 +117,19 @@ sealed partial class Weapon {
         string Fp(string folder, string clip) => $"{root}{folder}/1P/Anims/FP_Vampire_S0_{clip}";
         string S(string name) => "Play_Vampire_" + name;
         string R(string name) => "Play_ResetCarry_" + name;
-        AbilityEffect Seen(string action, string particle, string point = "Camera", bool world = false) => new(action, ParticleNamed(particle), point, World: world);
+        // what is on the screen (Comp_FXC_HUD_Particle) is ahead of the eye by the ParticleOffset of each FXC_
+        AbilityEffect Screen(string action, string particle, float ahead = 50, float lag = 0, Dictionary<string, (float T, float V)[]>? enters = null) =>
+            new(action, ParticleNamed(particle), Ahead: ahead, Lag: lag, Enters: enters);
+        AbilityEffect OnHand(string action, string particle, string bone, float scale = 1, float ahead = 0, double[]? turn = null) =>
+            new(action, ParticleNamed(particle), "Hand:" + bone, ahead, scale, Turn: turn);
+        AbilityEffect There(string action, string particle, double[]? turn = null, string point = "Camera") => new(action, ParticleNamed(particle), point, World: true, Turn: turn);
         return new(null, null, 0,
         [
             new("leer", Fp("Ability_4", "4_Equip_Montage")), new("leer.hold", Fp("Ability_4", "4_Idle_Pose"), Repeats: true),
             new("leer.idle", Fp("Ability_4", "4_Idle"), Repeats: true), new("leer.run", Fp("Ability_4", "4_Run"), Repeats: true),
             new("leer.walk", Fp("Ability_4", "4_Walk"), Repeats: true), new("leer.jump", Fp("Ability_4", "4_Jump")),
             new("leer.jumpland", Fp("Ability_4", "4_Jump_Land")),
+            .. "EWNS".Select(side => new AbilityClip("leer.aim." + side, Fp("Ability_4", "4_Aim" + side))),
             new("throw", Fp("Ability_4", "4_Cast_Montage")), new("devour", Fp("Ability_Q", "Q_Activate_Montage")),
             new("dismiss", Fp("Ability_E", "E_Escape_Activate_Montage")), new("dismiss.unseen", Fp("Ability_E", "E_Escape_Invisible_Montage")),
             new("dismiss.end", Fp("Ability_E", "E_Escape_End_Montage")), new("empress", Fp("Ability_X", "X_Steroid_Cast_Montage")),
@@ -126,24 +141,40 @@ sealed partial class Weapon {
             new("leer.form", "", [S("Nearsight_EyeForm_Enhanced")], [S("Nearsight_Projectile")], From.Place, ["leer.fly"]),
             new("leer.gone", "", null, [S("Nearsight_EyeForm_Enhanced")], From.Place, ["leer.form"]),
             new("orb", "", From: From.Place), new("orb.gone", "", From: From.Place, Ends: ["orb", "devour.orb"]),
-            new("orb.spent", "", From: From.Place, Ends: ["orb", "devour.orb"]), new("devour.orb", "", From: From.Place),
+            new("orb.spent", "", From: From.Place, Ends: ["orb", "devour.orb"]), new("orb.taken", "", From: From.Place, Ends: ["orb"]),
+            new("devour.orb", "", From: From.Place, Ends: ["orb"]),
             new("devour", "devour", [R("AbilQ_Cast"), R("AbilQ_ChannelLoop")]),
             new("devour.end", "", [R("AbilQ_End")], [R("AbilQ_ChannelLoop")], Ends: ["devour"]),
             new("dismiss", "dismiss", [R("AbilE_Cast"), R("AbilE_Active")]), new("dismiss.unseen", "dismiss.unseen", [R("AbilE_Cast"), R("AbilE_Active")]),
-            new("dismiss.end", "dismiss.end", [R("AbilE_Deactivate")], [R("AbilE_Active")], Ends: ["dismiss"]),
+            new("dismiss.end", "dismiss.end", [R("AbilE_Deactivate")], [R("AbilE_Active")], Ends: ["dismiss", "dismiss.unseen"]),
             new("dismiss.unseen.end", "dismiss.end", [R("AbilE_Deactivate")], [R("AbilE_Active")], Ends: ["dismiss.unseen"]),
             new("empress", "empress", [S("AbilX_Cast")]), new("empress.end", "", [S("AbilX_Fade")], Ends: ["empress"]),
+            // the orbs that heal by themselves during the Empress are not seen
+            new("empress.heal", "", [R("AssistOrb_1P"), R("AbilQ_ChannelLoop")]), new("empress.healed", "", [R("AbilQ_End")], [R("AbilQ_ChannelLoop")]),
         ],
         [
-            Seen("leer", "Vampire_C_Orb", "Hand:L_WeaponPointSocket"), Seen("leer.throw", "Vampire_C_Cast"),
-            Seen("leer.fly", "Vampire_C_Orb_Projectile", world: true), Seen("leer.form", "Vampire_C_Orb_Birth", world: true),
-            Seen("leer.gone", "Vampire_C_Orb_Death", world: true),
-            Seen("orb", "Vampire_Corpse_Orb", world: true), Seen("orb.gone", "Vampire_Corpse_Orb_Outro", world: true),
-            Seen("orb.spent", "Vampire_Q_Corpse_Orb_Death", world: true), Seen("devour.orb", "Vampire_Q_OrbActivate", world: true),
-            Seen("devour", "Vampire_Q_Hud"), Seen("devour", "Vampire_Q_EnergySpring", "Hand:L_Twist1"),
-            Seen("dismiss", "Vampire_E_Hud"), Seen("dismiss", "Vampire_E_Active_screen"),
-            Seen("dismiss.unseen", "Vampire_E+X_Hud"), Seen("dismiss.unseen", "Vampire_E+X_Active_screen"),
-            Seen("empress", "Vampire_X_Active_Sparks"),
+            OnHand("leer", "Vampire_C_Orb", "L_WeaponPointSocket", .4f), OnHand("leer", "Vampire_C_1P_Birth", "Root"),
+            new("leer.throw", ParticleNamed("Vampire_C_Cast")),
+            There("leer.fly", "Vampire_C_Orb_Projectile", point: "Way"),
+            There("leer.form", "Vampire_C_Orb_Birth", point: "Viewer 1.75"), There("leer.gone", "Vampire_C_Orb_Death"),
+            There("orb", "Vampire_Corpse_Orb", [0, 180, 180]), Screen("orb", "Vampire_kill"),
+            There("orb.gone", "Vampire_Corpse_Orb_Outro"), There("orb.spent", "Vampire_Q_Corpse_Orb_Death"),
+            There("orb.taken", "Vampire_E_CorpseOrb_Death"),
+            // of the orb that is taken: in the game it goes after one second, and here with the Dismiss
+            Screen("dismiss", "Vampire_Q_Hud"), Screen("dismiss.unseen", "Vampire_Q_Hud"),
+            There("devour.orb", "Vampire_Q_OrbActivate", [0, 180, 0], "Viewer"),
+            Screen("devour", "Vampire_Q_Hud"), OnHand("devour", "Vampire_Q_EnergySpring", "L_Twist1"),
+            // the first timeline of each FXC_ of the Dismiss
+            Screen("dismiss", "Vampire_E_Blind", enters: new() { ["AlphaDissolve"] = [(0, 1), (1, 0)], ["GlobalKill"] = [(0, 0), (.2f, 1)] }),
+            Screen("dismiss", "Vampire_E_Hud"), Screen("dismiss", "Vampire_E_Active_screen", 65, .15f),
+            OnHand("dismiss", "Vampire_E_Corpse_Orb", "R_Callus_Pad2"), OnHand("dismiss", "Vampire_E_1P_birth", "Root"),
+            OnHand("dismiss", "Vampire_E_WsipOnArm", "R_Hand", ahead: 50), OnHand("dismiss", "Vampire_E_WsipOnArm", "L_Hand", ahead: 50),
+            OnHand("dismiss", "Vampire_E_Spark", "R_Hand"), OnHand("dismiss", "Vampire_E_bubble_1P", "L_Elbow"),
+            OnHand("dismiss", "Vampire_E_bubble_1P", "R_Elbow", turn: [180, 0, 0]),
+            Screen("dismiss.unseen", "Vampire_X+E_screen", enters: new() { ["AlphaDissolve"] = [(0, .6f), (.7f, 0)], ["GlobalKill"] = [(0, 0), (.2f, 1)] }),
+            Screen("dismiss.unseen", "Vampire_E+X_Hud"), Screen("dismiss.unseen", "Vampire_E+X_Active_screen", 65, .15f),
+            OnHand("dismiss.unseen", "Vampire_E_Corpse_Orb", "R_Callus_Pad2"), OnHand("dismiss.unseen", "Vampire_E_1P_birth", "Root"),
+            Screen("empress", "Vampire_X_Active_Sparks"),
         ], [("leer", root + "Ability_4/Ability_Vampire_4_NearsightAoE")], null,
         [
             // the tables of the game have their names changed: the one of the C is called E. Nothing there asks for the one of the common Dismiss
@@ -154,6 +185,17 @@ sealed partial class Weapon {
     }
     // written by its name alone: looked for in the effects of the agent
     static string ParticleNamed(string name) => "?" + name;
+
+    const string OnHands = "Hand:";
+    // A named place of the arms, on the skeleton all the agents share: its bone, and how it is on it.
+    (string Bone, double[] At, double[] Turn) ArmSocket(string name) {
+        var socket = game.LoadPackage("/Game/Characters/_Core/1P/Models/FP_Core_Skeleton").GetExports().OfType<USkeleton>().First()
+            .GetOrDefault<FPackageIndex[]>("Sockets", []).Select(x => x?.Load()).OfType<UObject>()
+            .FirstOrDefault(s => s.GetOrDefault<FName>("SocketName").Text == name) ?? throw new InvalidDataException("no bone nor socket " + name);
+        var p = socket.GetOrDefault<FVector>("RelativeLocation");
+        var r = socket.GetOrDefault<FRotator>("RelativeRotation");
+        return (socket.GetOrDefault<FName>("BoneName").Text, [p.X, p.Y, p.Z], [r.Pitch, r.Yaw, r.Roll]);
+    }
 
     public void Abilities(string agent, string output) {
         mats.Largest = 1024;
@@ -216,7 +258,9 @@ sealed partial class Weapon {
 
         var part = new Effects(game);
         var vfx = game.Files.Keys.Where(f => f.Contains($"Characters/{agent}/", StringComparison.OrdinalIgnoreCase) && f.EndsWith(".uasset"))
-            .GroupBy(f => Path.GetFileNameWithoutExtension(f), StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+            // a mesh or a material may have the name of an effect
+            .GroupBy(f => Path.GetFileNameWithoutExtension(f), StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key,
+                g => g.OrderBy(f => f.Contains("/Mesh/") || f.Contains("/Materials/") ? 1 : 0).First(), StringComparer.OrdinalIgnoreCase);
         foreach (var e in set.Effects) {
             var file = e.File;
             if (file[0] == '?') {
@@ -226,8 +270,14 @@ sealed partial class Weapon {
                 }
                 file = "/Game/" + found[(found.IndexOf("Content/") + 8)..^7];
             }
+            double[] at = [e.Ahead, 0, 0], turn = e.Turn ?? [0, 0, 0, 1];
+            var point = e.Point;
+            if (point.StartsWith(OnHands) && Array.IndexOf(arms.Bones, point[OnHands.Length..]) < 0) {
+                var (bone, where, way) = ArmSocket(point[OnHands.Length..]);
+                (point, at, turn) = (OnHands + bone, where, way);
+            }
             foreach (var k in Enumerable.Range(0, e.World ? InWorld : 1))
-                part.Newer(e.World ? $"{e.Action}@{k}" : e.Action, file, e.Point, [e.Ahead, 0, 0], [0, 0, 0, 1], [e.Scale, e.Scale, e.Scale], 0, 0);
+                part.Newer(e.World ? $"{e.Action}@{k}" : e.Action, file, point, at, turn, [e.Scale, e.Scale, e.Scale], 0, e.Lag, enters: e.Enters);
         }
         if (set.Tracer == null) {
         } else if (Tracers.Read(Stats.Inheritance(Stats.Standard(game, set.Tracer))) is {} tracer) {
