@@ -191,7 +191,9 @@ void AbilityView::quiet(Sound* sound) {
     if (!data_) return;
     if (sound)
         for (const auto& [name, e] : data_->events)
-            for (int s : e.stops) sound->stop(data_->sounds[size_t(s)]);
+            // what ends by itself too: the one of the end of an ultimate is longer than the wait to come back
+            for (const auto* of : {&e.starts, &e.stops})
+                for (int s : *of) sound->stop(data_->sounds[size_t(s)]);
     for (Particles* p : {&world_, &mine_, &held_}) p->clear();
     now_ = next_ = nullptr;
     flights_.clear();

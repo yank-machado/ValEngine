@@ -369,6 +369,13 @@ void Sound::muteAll() {
 
 int Sound::sounding() const { return int(d_->voices.size()); }
 
+std::string Sound::names() const {
+    std::string all;
+    for (const auto& v : d_->voices)
+        if (v.owner && v.stays()) all += (all.empty() ? "" : " ") + v.owner->name;
+    return all;
+}
+
 float Sound::peak() const {
     if (!d_->output) return 0;
     float p[2]{}, r[2]{};

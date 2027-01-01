@@ -57,6 +57,7 @@ struct TestOptions {
     std::string updateFrom;  // where the new versions are, instead of GitHub: http://127.0.0.1:<port>
     bool update = false;  // presses the update button at 2 s
     double shotAt = 2.8;
+    double dies = -1;  // when the player is killed; negative: never
     bool noEffects = false, download = false;
     float bloom = -1;
     std::vector<std::pair<std::string, float>> sequence;  // VAL_THEN="inspect 1.5 reload 6"

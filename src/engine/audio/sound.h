@@ -55,6 +55,7 @@ public:
     void update(float volume);  // of everything but playApart; call once per frame
     void muteAll();  // stops everything; call before releasing the sounds of a weapon or bot
     int sounding() const;
+    std::string names() const;  // of what is heard and nobody told to stop
     float peak() const;  // highest level of the last mixed block, after the limiter
 private:
     void voice(SoundVoice& v, float gain, float side, const SoundEvent* owner = nullptr, float lag = 0, bool repeats = false,

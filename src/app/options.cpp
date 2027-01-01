@@ -47,6 +47,7 @@ namespace {
         t.request = env("VAL_REQUEST");
         t.trace = env("VAL_TRACE");
         t.hands = env("VAL_HANDS");
+        t.dies = number("VAL_DIES", -1);
         t.agent = env("VAL_AGENT");  // all the bots are this one
         t.bots = env("VAL_BOTS");
         std::istringstream guns(env("VAL_BOTS_GUN"));
