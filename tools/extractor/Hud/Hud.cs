@@ -40,6 +40,8 @@ static class Hud {
         // of each agent that has them here, in the order of their keys
         ("ability:Wushu:0", Shipping + "Wushu/TX_Wushu_Smoke"), ("ability:Wushu:1", Shipping + "Wushu/TX_Wushu_Boost"),
         ("ability:Wushu:2", Shipping + "Wushu/TX_Wushu_Dash"), ("ability:Wushu:3", Shipping + "Wushu/TX_Wushu_Daggers"),
+        ("ability:Vampire:0", Shipping + "Vampire/TX_Reyna_C_Leer"), ("ability:Vampire:1", Shipping + "Vampire/TX_Reyna_Q_Devour"),
+        ("ability:Vampire:2", Shipping + "Vampire/TX_Reyna_E_Dismiss"), ("ability:Vampire:3", Shipping + "Vampire/TX_Reyna_X_Empress"),
         ("prompt_crown", Panels + "Abilities/assets/TargetingTextures/TX_Button_Prompt_Crown"), ("prompt_sides", Panels + "Abilities/assets/TargetingTextures/TX_Button_Prompt_Base"),
         ("prompt_base", Panels + "Abilities/assets/TargetingTextures/TX_2ButtonPrompt_Base"),
         ("ability_back", "/Game/UI/Screens/Shared/Magic/Ether_Smoke_Anim"), ("ability_front", "/Game/UI/Screens/Shared/Magic/Ether_Spark_Anim"),

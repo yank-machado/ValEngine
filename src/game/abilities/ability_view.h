@@ -21,7 +21,8 @@ public:
     // Once per frame. sound: null without any. alpha: between the last two steps
     void update(AbilityKit& kit, Sound* sound, const Ear& ear, float alpha);
     void quiet(Sound* sound);  // stops what goes on, and forgets what was happening
-    void play(const std::string& event, Sound* sound, const Ear& ear, int id = 0, const Vec3& at = {}, float strength = 1);
+    void play(const std::string& event, Sound* sound, const Ear& ear, int id = 0, const Vec3& at = {}, float strength = 1,
+        const Vec3& way = {});  // way: of what was thrown
     void flies(int which, const Vec3& to, bool sticks);  // what was held goes there, and stays when it hits a wall
 
     // What the agent says of its abilities, and how the game lets it be heard.
@@ -42,7 +43,7 @@ private:
     struct Data;
     const Clip* clip(const std::string& name) const;
     void start(const Clip* c);
-    void effect(const std::string& name, int id, const Vec3& at);
+    void effect(const std::string& name, int id, const Vec3& at, const Vec3& eye, const Vec3& way);
     void shape(const AbilityKit& kit, Sound& sound);
     void turnOff(const std::string& name, int id);
     void frame(Renderer& v, const Frame& f, const Camera& lens, float fov);
@@ -78,4 +79,9 @@ private:
     std::vector<Flight> flights_;
     struct Sounding { int sound, id; Vec3 at; };
     std::vector<Sounding> sounding_;  // what goes on in the world
+    struct Aside { int id; Vec3 off; };
+    std::vector<Aside> asides_;  // what was thrown, and how far from it the left hand was
+    Vec3 leftHand_;              // as the world sees it, in the last image
+    struct Facing { int id; Vec3 at; };
+    std::vector<Facing> facings_;  // what turns to who looks at it
 };

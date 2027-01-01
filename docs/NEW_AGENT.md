@@ -44,7 +44,10 @@ Write the answers to these before the first line of code:
 
 1. **Rules:** `src/game/abilities/<agent>.{h,cpp}`, a class derived from `AbilityKit`, without video or sound, added to `val_rules` in
    `CMakeLists.txt` and to `kKits`, in `ability_kit.cpp`. `push` only asks for forces; `step` changes things and says what happened with the
-   name of an event.
+   name of an event. The kit also says the damage and the range of its shots (`AbilityShot`), which events the bots hear (`loud`), which
+   ability the kills give back (`recharge.key`), and the words under the bar of time (`timer.text`). What changes the life, the weapons or
+   the bots is there too, and the application applies it: `mends` and `extra`, `untouchable`, `unseen`, `stim`, `glares`, and `notice` for
+   why a key did nothing (see `reyna.cpp`).
    Test it in `tests/abilities_tests.cpp`: distances, heights, times, charges and every pair of abilities.
 2. **What is seen and heard:** an `AbilitySet` in `tools/extractor/Weapons/Weapon.Abilities.cs`, with the same names of events, and a line
    in `AbilitySets`. `extractor abilities <name> build/data/<Agent>.abilities` writes the file the kit names in `file()`.
@@ -62,11 +65,15 @@ These are in shared files but only know her. Make each one general when the next
 | --- | --- |
 | `ability_kit.cpp` | `SmokeCloud` has the size, the times and the curve of her smoke |
 | `ability_view.cpp` | `kInSmoke` is the fog inside hers (other smokes are hollow); `holding` knows the clips `held` and `smoke` |
-| `src/app/abilities.cpp` | `daggerDamage`, `kDaggerRange`, `kDagger` and the ring of the burst; the events that bots hear; E as the ability that kills give back |
+| `src/app/abilities.cpp` | `abilityShot` marks the wall and sounds as the knife does |
 | `Weapon.Abilities.cs` | the arms used to read the clips; the sound that depends on how many knives are left |
 | `AbilityInput` | there is no second press with a target, such as a place on a map |
 
-Things that stay in the world (walls, turrets, traps), that hit or blind, or that are aimed on the map do not exist yet. They are new pieces,
+An agent who holds no thing of its own has no `Held`, `Alone` nor `Tracer` in its `AbilitySet`, and an effect on the arms has `Hand:` and the
+bone or the socket as its point (`Reyna`, in `Weapon.Abilities.cs`). In the world, the point `Viewer` turns the effect to who looks at it, and
+`Way` to where it was thrown.
+
+Things that stay in the world and are more than an effect (walls, turrets, traps), that hit an area, or that are aimed on the map do not exist yet. They are new pieces,
 and it is worth choosing the next agent knowing that one who smokes or moves costs much less than one who builds.
 
 ## What went wrong with Jett

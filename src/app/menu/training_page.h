@@ -8,6 +8,7 @@
 class TrainingPage {
 public:
     explicit TrainingPage(MenuKit& k) : kit(k) {}
+    static constexpr int kTaps = 2;  // the tab that TapPage draws
     void draw(const Training& training, int& tab);
 private:
     using Sessions = std::vector<const TrainingSession*>;

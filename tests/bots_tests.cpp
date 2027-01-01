@@ -248,6 +248,31 @@ int main() {
     verifies("time hidden (fraction)", float(hidden) / total, 0, .05f);
     verifies("maximum bot speed", vmax, 500, 545);
     verifies("really move (uu/s)", traveled / (30 * 5), 250, 540);
+    // What takes the sight of a bot: the Leer, and a player nobody sees.
+    b.rules = {};
+    b.rules.living = 1;
+    b.rules.mode = StandStill;
+    b.rules.knowsPlayer = true;
+    b.rules.distMin = 900;
+    b.rules.distMax = 1100;
+    b.reset(21);
+    const auto sees = [&](float seconds) {
+        for (int i = 0; i < int(seconds * 128); i++) b.step(m, player, mov);
+        return float(b.list[0].seesPlayer);
+    };
+    verifies("a bot sees the player", sees(3), 1, 1);
+    {
+        const Vec3 from = b.list[0].j.pos + Vec3{0, 0, 160}, d = eye - from;
+        b.glares = {from + d * .4f + Vec3{0, 0, 100}};
+        verifies("looking at the eye, not any more", sees(.2f), 0, 0);
+        b.glares = {from - d * .4f};
+        verifies("the sight takes 0.3 s to come back", sees(.1f), 0, 0);
+        verifies("an eye behind it does nothing", sees(.4f), 1, 1);
+        b.glares.clear();
+        b.unseen = true;
+        verifies("a hidden player is not seen", sees(.2f), 0, 0);
+        b.unseen = false;
+    }
     // Bots shooting at a player standing still at 10 m, without a wall.
     auto combat = [&](float head, float reaction) {
         b.rules = {};

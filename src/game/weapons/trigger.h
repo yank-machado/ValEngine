@@ -10,6 +10,7 @@ struct TriggerState {
     bool busy = false;  // equipping or reloading: nothing fires
     bool moving = false;  // the sight is on its way, on a weapon that does not start to fire in the meantime
     bool slowed = false;  // the sight still holds the fire rate back, aiming or not
+    float faster = 1;  // times the fire rate, from an ability
 };
 
 // How much faster the Odin fires after so many shots without releasing the trigger (Buff_MG_FiringRate): the game applies the buff again
@@ -29,7 +30,7 @@ public:
     void stopBurst() { remaining_ = 0; }
     struct Shot {
         bool alt = false;
-        float lag = 0, rate = 0;  // how long ago, within the frame, it left; shots per second until the next
+        float lag = 0, rate = 0;  // how long ago, within the frame, it left; shots per second until the next, without what an ability gives
     };
     // shoot fires the bullet and returns how many are left in the magazine.
     void step(float dt, const WeaponStats& n, bool heats, const TriggerState& s, int bullets, const std::function<int(const Shot&)>& shoot);

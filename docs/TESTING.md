@@ -47,7 +47,7 @@ folder. It is `ValEngine.exe --test <folder> <fps> <menu> [map]` underneath. The
 | `VAL_LEFT` | `1` the left hand holds the weapons, `0` the right one |
 | `VAL_ACTION` | `shoot`, `shootaiming`, `shootalt`, `shootrelease`, `shootandequip`, `aim`, `aimshoot`, `shootaim`, `reload`, `reloadempty`, `inspect`, `cutaim`, `cutshot`, `twothenalt` (two quick shots and the alternate fire), `hunt` (aims at the nearest bot) |
 | `VAL_THEN` | actions in sequence: `inspect 1.5 reload 6` |
-| `VAL_STRIP` | frames of an action at exact instants: `equip 0.1 0.3 0.5`. With `time` in the place of the action, seconds since the start, to use with `VAL_KEYS` |
+| `VAL_STRIP` | frames of an action at exact instants: `equip 0.1 0.3 0.5`. With `time` in the place of the action, seconds since the start, to use with `VAL_KEYS`. `strip.txt` tells what is alive in each one, of the hands and of the abilities, how many bots see the player and which sounds go on |
 | `VAL_SHOT` | instant of the shot of `cutshot` |
 | `VAL_KEYS`, `VAL_MOUSE`, `VAL_MOVE` | fake keys (`code from until ...`; 256 and 257, the wheel up and down, jump); mouse counts at 2 s (`across down`); turn and walk |
 | `VAL_SETUP` | `1`: reads what is missing before opening the map, as outside the tests; an image every 5 s (`setup0`...). With a `--map` in an empty folder it is the first installation |
@@ -71,6 +71,7 @@ folder. It is `ValEngine.exe --test <folder> <fps> <menu> [map]` underneath. The
 | `VAL_MATCH`, `VAL_KILLS` | match state (`m` MVP, `u` last kill, `l` kills loop from 1 to 5, other: started) and kills, for skins that react |
 | `VAL_BULLETS` | bullets in the magazine when `VAL_STRIP` starts |
 | `VAL_LIFE` | life of the player, kept the whole time: of 150, with the armor |
+| `VAL_DIES` | seconds until the player is killed, to see what goes on after it and how they come back |
 | `VAL_VARIANT` | variant the player starts with, for skins that swap it (ORA) |
 | `VAL_VIEW`, `VAL_PIECE`, `VAL_ROLL` | study: raw data of the scene, a single piece of the model, fixed roll of the effects |
 | `VAL_HIDDEN` | `1` also draws what is behind the walls, to compare the image and the time |

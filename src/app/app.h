@@ -12,6 +12,7 @@
 #include "app/menu/settings_tabs.h"
 #include "app/menu/showcase.h"
 #include "app/menu/skin_pictures.h"
+#include "app/menu/tap_page.h"
 #include "app/menu/training_page.h"
 #include "app/options.h"
 #include "app/pixels.h"
@@ -181,7 +182,7 @@ private:
     ShotStory askShot(bool fights) const;  // before the damage is done. fights: there is someone to hit
     void tellShot(const ShotStory& story, const std::vector<LoggedHit>& hits);
     void logKnife(const Hit& hit);
-    void logEnemyShot(const BotShot& shot);
+    void logEnemyShot(const BotShot& shot, float left);
     void logDeath(const BotShot& shot);
     void hudShots();
     void trainingRows();
@@ -227,8 +228,9 @@ private:
     void abilityKeys();
     void pushAbilities(Command& c, float step) const;
     void stepAbilities(const Command& c);
+    void applyAbilities();
     void playAbilities();
-    void throwKnives(const AbilityShot& shot);
+    void abilityShot(const AbilityShot& shot);
     void hudAbilities();
 
     // drawing.cpp
@@ -248,7 +250,7 @@ private:
     void pollVoices();
     void hudTop();
     void hudBoard();
-    std::pair<float, float> lifeAndArmor() const;
+    Vitals lifeAndArmor() const;
     void hudGame();  // the panels of the game
     std::string nameOf(const std::string& agentFile) const;
     void hitEffect(const Hit& hit, const Vec3& at, const Vec3& dir, float falloff);  // blood or sparks, which follow the body
@@ -502,7 +504,7 @@ private:
     Player shown;  // the player now, between two steps: what the camera follows
     float yaw = 0, pitch = 0;
     Camera camera;
-    float life = kFullLife;
+    float life = kFullLife, mended = 0;  // mended: see vitalsOf
     bool alive = true;  // decided once per frame, before the bots shoot
     int deaths = 0;
     double diedAt = 0;
@@ -526,6 +528,8 @@ private:
     CrosshairTab crosshairTab{kit, settings};
     SkinPictures pictures;
     TrainingPage trainingCharts{kit};
+    TapPage tapPage{kit, settings};
+    TapKeys taps;
     int page = MatchPage;
     std::array<int, kPages> subpage{};
     struct Shelf {

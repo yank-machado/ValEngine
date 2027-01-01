@@ -140,6 +140,27 @@ int main() {
         verifies("Vandal: slower until the sight has closed whole", rate, 8.774, 8.776);
     }
     {
+        // an ability that makes it fire faster, in the middle of a burst too
+        const auto count = [&](const char* name, TriggerState s) {
+            int fired = 0;
+            Trigger t;
+            for (int i = 0; i < 2400; i++) {
+                t.press(dt, i % 2 == 0, false, .125f, 0);
+                t.step(dt, weapons.at(name), false, s, 1000, [&](const Trigger::Shot&) { return fired++, 1000; });
+            }
+            return fired;
+        };
+        TriggerState fast{true};
+        fast.faster = 1.1f;
+        verifies("Vandal: shots in 10 s, 10% faster", count("Vandal", fast), 107, 109);
+        fast.aiming = true;
+        verifies("Bulldog: shots in 10 s of bursts, 10% faster", count("Bulldog", fast), 69, 72);
+        // the burst waits for the sight to open
+        TriggerState opening{true};
+        opening.moving = true;
+        for (const char* name : {"Bulldog", "Stinger"}) verifies(std::string(name) + ": nothing while the sight opens", count(name, opening), 0, 0);
+    }
+    {
         // a click just before its turn waits for it; one too early is lost
         const WeaponStats& sheriff = weapons.at("Sheriff");
         for (float early : {.1f, .15f}) {

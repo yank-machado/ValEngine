@@ -15,7 +15,7 @@ next life in the same place has another `id`. `null` is what does not apply or w
 
 | `type` | When | Fields |
 | --- | --- | --- |
-| `session` | first line | `version` (1), `when`, `app`, `map` (its file), `place` (as in `training.txt`), `level` (difficulty), `drill`, `bots_shoot`, `bots_armor`, `ammo` (0 endless magazine, 1 endless reserve, 2 as in a match), `sens`, `ads_sens`, `scope_sens`, `degrees_per_count` (at the hip), `fov` (horizontal, at the hip), `resolution` `[w, h]`, `fps_limit` (0: none), `step_hz` (of the movement) |
+| `session` | first line | `version` (1), `when`, `app`, `map` (its file), `place` (as in `training.txt`), `level` (difficulty), `drill`, `bots_shoot`, `bots_armor`, `ammo` (0 endless magazine, 1 endless reserve, 2 as in a match), `sens`, `ads_sens`, `scope_sens`, `degrees_per_count` (at the hip), `fov` (horizontal, at the hip), `resolution` `[w, h]`, `fps_limit` (0: none), `step_hz` (of the movement), `counter_tap` and `crouch_tap` `[when, wait, hold]` (0 off, 1 on release, 2 on press; ms): sessions with a tap on are not compared with the others |
 | `restart` | the drill or the match starts again | |
 | `round` | a round ends | `won`, `text` |
 | `pause` | the game stopped and came back (menu, another window) | `seconds`; `t` is when it stopped |
@@ -29,7 +29,7 @@ next life in the same place has another `id`. `null` is what does not apply or w
 | `shot` | each shot | see below |
 | `knife` | a swing that hit | `id`, `region`, `damage`, `killed` |
 | `ability` | something of an ability | `name` |
-| `enemy_shot` | an enemy fires | `id`, `gun`, `damage` (0: it missed), `region`, `wall`, `visible` (whether the player saw who fired), `off`, `dist`, `life` (of 150, with the armor, after it) |
+| `enemy_shot` | an enemy fires | `id`, `gun`, `damage` (0: it missed; `life` stays the same where an ability took it), `region`, `wall`, `visible` (whether the player saw who fired), `off`, `dist`, `life` (of 150, with the armor, after it) |
 | `death` | the player dies | `id` of who did it, `visible`, `pos` |
 | `perf` | every 5 s of play | `fps`, `frame_ms` `[p50, p95, p99, worst]`, `game_ms`, `render_ms`, `gpu_ms`, `input_to_present_ms` `[p50, p99]` |
 | `stutter` | a frame took more than 12 ms and 2.5 times the usual | `ms`, `pos` |

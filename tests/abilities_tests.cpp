@@ -1,7 +1,10 @@
 #include "game/abilities/jett.h"
+#include "game/abilities/reyna.h"
+#include "game/player/vitals.h"
 #include <cmath>
 #include <cstdio>
 #include <functional>
+#include <utility>
 
 static int failures = 0;
 
@@ -12,15 +15,15 @@ static void verifies(const char* name, float value, float lo, float hi) {
 }
 
 // A player with a kit in a place, moved as the application does.
-struct Match {
+template<class Kit> struct MatchOf {
     World world;
     MovementSettings a;
     Player p;
-    Jett kit;
+    Kit kit;
     AbilityInput in;
     float t = 0;
 
-    explicit Match(std::initializer_list<Box> boxes) {
+    explicit MatchOf(std::initializer_list<Box> boxes) {
         for (const Box& b : boxes) world.add(b);
         world.prepare();
         p.pos.z = 1;
@@ -54,6 +57,9 @@ struct Match {
         return false;
     }
 };
+
+using Match = MatchOf<Jett>;
+using ReynaMatch = MatchOf<Reyna>;
 
 static const Box kFloor{{-9000, -9000, -50}, {9000, 9000, 0}};
 
@@ -443,7 +449,230 @@ static void lookAhead() {
     verifies("two halves of a step are a step", std::fabs(half.pos.x - m.p.pos.x), 0, .5f);
 }
 
+// What the application asks of any agent, without knowing which one it is.
+static void everyAgent() {
+    for (const std::string& agent : agentsWithKit()) {
+        const auto kit = kitOf(agent);
+        std::printf("%s\n", kit->name());
+        verifies("its file has its name", float(kit->file() == kit->name() + std::string(".abilities")), 1, 1);
+        verifies("it starts with the weapon", float(kit->takesHands() || kit->blocksWeapons()), 0, 0);
+        verifies("the ultimate costs something", float(kit->ultimate.most), 1, 20);
+        for (const AbilitySlot& s : kit->slots) verifies("no more charges than it can have", float(s.charges), 0, float(s.most));
+        kit->drop();
+        verifies("dead, nothing is in the hands", float(kit->takesHands() || kit->ammo >= 0), 0, 0);
+    }
+    Jett jett;
+    verifies("the icon of what killed", float(jett.killer(AbilityX) == "Jett:X"), 1, 1);
+    const auto loud = [](AbilityKey key) {
+        Match m{{kFloor}};
+        m.press(key);
+        m.run(1.1f);
+        m.press(key);
+        m.run(.1f);
+        std::string r;
+        for (const AbilityEvent& e : m.kit.events)
+            if (e.loud) r += e.name + ' ';
+        return r;
+    };
+    verifies("the bots hear the updraft", float(loud(AbilityQ) == "updraft "), 1, 1);
+    verifies("and the dash, not getting ready for it", float(loud(AbilityE) == "dash.forward "), 1, 1);
+    verifies("but not the smoke nor the knives", float(loud(AbilityC).empty() && loud(AbilityX).empty()), 1, 1);
+}
+
+static void leer() {
+    ReynaMatch m{{kFloor}};
+    m.press(AbilityC);
+    m.in.fire = true;
+    m.run(.75f);
+    verifies("the eye is not thrown before it is out", float(m.kit.thrown.size()), 0, 0);
+    verifies("nor spent", float(m.kit.slots[AbilityC].charges), 2, 2);
+    m.run(.05f);
+    m.in.fire = false;
+    verifies("one is spent", float(m.kit.slots[AbilityC].charges), 1, 1);
+    const Vec3 eye = m.in.eye;
+    int n = 0;
+    while (!m.heard("leer.form") && ++n < 999) m.step();
+    verifies("1000 uu in (s)", n * kStep, .55f, .7f);
+    verifies("nobody is blind while it forms", float(m.kit.glares.size()), 0, 0);
+    m.run(.42f);
+    verifies("and then it is there", m.kit.glares.empty() ? 0 : m.kit.glares[0].x - eye.x, 999, 1001);
+    m.run(1.5f);
+    verifies("still there 1.92 s after it came", float(m.kit.glares.size()), 1, 1);
+    m.run(.1f);
+    verifies("gone after 2 s", float(m.kit.glares.size()), 0, 0);
+    verifies("the weapon came back", float(m.kit.takesHands()), 0, 0);
+    // another weapon keeps the charge
+    m.press(AbilityC);
+    m.run(.3f);
+    m.in.leaves = true;
+    m.step();
+    verifies("another weapon keeps the charge", float(m.kit.slots[AbilityC].charges) + float(m.kit.takesHands()), 1, 1);
+    // through a wall, and before one it would be inside of
+    const auto reaches = [](float from, float until) {
+        ReynaMatch w{{kFloor, {{from, -900, 0}, {until, 900, 600}}}};
+        w.press(AbilityC);
+        w.in.fire = true;
+        w.run(1.3f);
+        w.in.fire = false;
+        w.run(.7f);
+        return w.kit.glares.empty() ? -1 : w.kit.glares[0].x;
+    };
+    verifies("through a wall", reaches(500, 600), 999, 1001);
+    verifies("before the one where it ends", reaches(900, 1300), 889, 891);
+}
+
+static void souls() {
+    const Vec3 ahead{600, 0, 100};
+    ReynaMatch m{{kFloor}};
+    m.press(AbilityQ);
+    m.step();
+    verifies("without an orb nothing is spent", float(m.kit.slots[AbilityQ].charges), 2, 2);
+    verifies("and she is told", m.kit.notice.left, .9f, 1);
+    m.run(.3f);
+    verifies("nor waited for", float(m.kit.takesHands()), 0, 0);
+    m.kit.fell(ahead);
+    m.run(2.9f);
+    verifies("an orb lasts", float(m.kit.orbs().size()), 1, 1);
+    m.run(.2f);
+    verifies("3 s", float(m.kit.orbs().size()), 0, 0);
+    // hurt by 30: 30 go to the life and 20 over it
+    m.kit.fell(ahead);
+    m.in.missing = 30;
+    m.press(AbilityQ);
+    const auto takes = [&] { m.in.missing -= std::exchange(m.kit.mends, 0.f); };
+    m.run(.45f, takes);
+    verifies("the Devour takes the hands", float(m.kit.blocksWeapons()), 1, 1);
+    m.run(.1f, takes);
+    verifies("for 0.5 s", float(m.kit.takesHands()), 0, 0);
+    verifies("healing at 16.7 per second", 30 - m.in.missing, 8.5f, 9.5f);
+    m.run(2.6f, takes);
+    verifies("the life is full", m.in.missing, -.01f, .01f);
+    verifies("and 20 go over it", m.kit.extra, 19.9f, 20.1f);
+    verifies("its orb is gone", float(m.kit.orbs().size()), 0, 0);
+    m.run(9.8f);
+    verifies("they stay", m.kit.extra, 19.9f, 20.1f);
+    m.run(.6f);
+    verifies("10 s, and then go at 25 per second", m.kit.extra, 5, 12);
+    m.run(1);
+    verifies("down to nothing", m.kit.extra, 0, 0);
+    // a hit ends it
+    m.kit.fell(ahead);
+    m.press(AbilityQ);
+    m.run(1.5f);
+    const float had = m.kit.extra;
+    verifies("a hit takes from it first", m.kit.absorb(40), 40 - had - .01f, 40 - had + .01f);
+    m.run(1);
+    verifies("and ends the healing", m.kit.extra, 0, 0);
+    verifies("no more charges", float(m.kit.slots[AbilityQ].charges + m.kit.slots[AbilityE].charges), 0, 0);
+    m.kit.fell(ahead);
+    verifies("nor orbs without them", float(m.kit.orbs().size()), 0, 0);
+    // what is behind, and what is behind a wall, cannot be used
+    ReynaMatch b{{kFloor, {{300, -900, 0}, {320, 900, 600}}}};
+    b.kit.fell({-400, 0, 100});
+    b.kit.fell(ahead);
+    b.press(AbilityQ);
+    b.run(.1f);
+    verifies("neither behind nor through a wall", float(b.kit.slots[AbilityQ].charges), 2, 2);
+    // losing sight of it for 0.6 s
+    ReynaMatch w{{kFloor}};
+    w.kit.fell(ahead);
+    w.press(AbilityQ);
+    w.run(.5f);
+    w.world.add({{300, -900, 0}, {320, 900, 600}});
+    w.world.prepare();
+    w.run(.5f);
+    verifies("out of sight it goes on for a while", float(w.kit.orbs().size()), 1, 1);
+    w.run(.2f);
+    verifies("and then ends", float(w.kit.orbs().size()), 0, 0);
+}
+
+static void dismiss() {
+    const auto runs = [](bool escapes) {
+        ReynaMatch m{{kFloor}};
+        m.in.moves.forward = 1;
+        m.run(1);
+        m.kit.fell(m.p.pos + Vec3{900, 0, 100});
+        if (escapes) m.press(AbilityE);
+        const float from = m.p.pos.x;
+        m.run(1.5f);
+        return m.p.pos.x - from;
+    };
+    const float walked = runs(false), escaped = runs(true);
+    verifies("the Dismiss goes farther", escaped / walked, 1.5f, 2.3f);
+    ReynaMatch m{{kFloor}};
+    m.kit.fell({500, 0, 100});
+    m.press(AbilityE);
+    m.step();
+    verifies("nothing hurts", float(m.kit.untouchable), 1, 1);
+    verifies("but it is seen", float(m.kit.unseen), 0, 0);
+    verifies("it takes the charge of both", float(m.kit.slots[AbilityQ].charges), 1, 1);
+    m.run(.4f);
+    m.press(AbilityE);
+    m.run(.05f);
+    verifies("not stopped before 0.5 s", float(m.kit.untouchable), 1, 1);
+    m.run(.1f);
+    m.press(AbilityE);
+    m.step();
+    verifies("stopped after", float(m.kit.untouchable), 0, 0);
+    verifies("the glow of the orb goes on", float(m.heard("orb.drained")), 0, 0);
+    verifies("the weapon takes a while", float(m.kit.blocksWeapons()), 1, 1);
+    m.run(.62f);
+    verifies("0.6 s", float(m.kit.takesHands()), 0, 0);
+    verifies("and the glow lasts 1 s", float(m.heard("orb.drained")), 1, 1);
+}
+
+static void empress() {
+    const Vec3 ahead{600, 0, 100};
+    ReynaMatch m{{kFloor}};
+    m.press(AbilityX);
+    m.run(1.05f);
+    verifies("the Empress gives the weapon back after 1 s", float(m.kit.takesHands()), 0, 0);
+    verifies("faster", m.kit.stim.fires, 1.1f, 1.1f);
+    verifies("the points are still there", float(m.kit.ultimate.now), 7, 7);
+    m.in.missing = 20;
+    m.kit.killed(false);
+    m.kit.fell(ahead);
+    m.run(2.7f, [&] { m.in.missing -= std::exchange(m.kit.mends, 0.f); });
+    verifies("a kill heals by itself", m.in.missing, -.01f, .01f);
+    verifies("and is heard until it ends", float(m.heard("empress.heal") && m.heard("empress.healed")), 1, 1);
+    verifies("and over the life", m.kit.extra, 29.9f, 30.1f);
+    m.run(15);
+    verifies("which stays", m.kit.extra, 29.9f, 30.1f);
+    m.kit.fell(ahead);
+    m.press(AbilityQ);
+    m.run(.1f);
+    verifies("the Devour does nothing", float(m.kit.takesHands()), 0, 0);
+    m.press(AbilityE);
+    m.step();
+    verifies("the Dismiss hides", float(m.kit.unseen), 1, 1);
+    verifies("for free", float(m.kit.slots[AbilityE].charges), 2, 2);
+    m.kit.drop();
+    verifies("dead, the sound of the healing ends", float(m.kit.events.back().name == "empress.end" && m.heard("dismiss.end")), 1, 1);
+    verifies("dead, it is all over", float(m.kit.unseen || m.kit.untouchable || m.kit.extra > 0 || m.kit.stim.fires > 1), 0, 0);
+    verifies("and the points are spent", float(m.kit.ultimate.now), 0, 0);
+    for (int n = 0; n < 7; n++) m.kit.killed(false);
+    verifies("seven kills bring it back", float(m.kit.slots[AbilityX].ready), 1, 1);
+    m.press(AbilityX);
+    m.run(1.1f);
+    m.kit.refill();
+    verifies("another round starts without it", float(m.kit.ultimate.active) + m.kit.stim.fires, 1, 1);
+}
+
+static void vitals() {
+    verifies("a hit of 30 takes from the armor", vitalsOf(120).armor, 30.1f, 30.3f);
+    verifies("and from the health", vitalsOf(120).health, 89.7f, 89.9f);
+    verifies("healed, the armor stays as it was", vitalsOf(130.2f, 10.2f).armor, 30.1f, 30.3f);
+    verifies("and the health is whole", vitalsOf(130.2f, 10.2f).health, 99.9f, 100.1f);
+    verifies("full", vitalsOf(150, 25).armor, 50, 50);
+}
+
 int main() {
+    leer();
+    souls();
+    dismiss();
+    empress();
+    vitals();
+    everyAgent();
     updraft();
     dash();
     smoke();

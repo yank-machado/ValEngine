@@ -170,6 +170,8 @@ public:
     std::shared_ptr<const Hands> hands;  // the agent's; without it, the arms of the weapon file
     bool leftHanded = false;
     bool infiniteReserve = false;
+    // Times the fire rate and how fast the aim recovers, and times how long taking it out and reloading take.
+    struct Stim { float fires = 1, settles = 1, equips = 1, reloads = 1; } stim;
     bool noEffects = false;  // test: compare with and without
     std::string effectsList() const { return fx_.list() + flying_.list(); }
     size_t liveEffects() const { return fx_.count(); }

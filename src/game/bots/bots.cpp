@@ -443,6 +443,21 @@ void Bots::aim(Bot& b, const World& m, const Player& player, float dt) {
     }
 }
 
+// GameObject_Vampire_4_NearsightAOE_Source: on the screen of who looks, and with its middle or one of its sides in sight.
+bool Bots::glared(const Bot& b, const World& m) const {
+    constexpr float kAcross = 52 * kDegrees, kUp = 36 * kDegrees, kSide = 30;
+    const Vec3 from = b.j.pos + Vec3{0, 0, head(b)};
+    for (const Vec3& at : glares) {
+        const Vec3 d = at - from;
+        const float flat = std::hypot(d.x, d.y);
+        if (std::fabs(turnTo(b.yaw, std::atan2(d.y, d.x))) > kAcross || std::fabs(std::atan2(d.z, flat) - b.motion.pitch) > kUp) continue;
+        const Vec3 side = flat > 1 ? Vec3{-d.y / flat, d.x / flat, 0} * kSide : Vec3{}, up{0, 0, kSide};
+        for (const Vec3& p : {at, at + side, at - side, at + up, at - up})
+            if (!m.raycast(from, p).found) return true;
+    }
+    return false;
+}
+
 // Where the bot looks: always ahead, the way it appeared. Only one that shoots back turns to the player, after seeing, hearing or
 // being hit by them, and it stays that way when it loses them.
 void Bots::watch(Bot& b, const Vec3& eye, float dt) {
@@ -605,7 +620,13 @@ void Bots::step(const World& m, const Player& player, const MovementSettings& mo
             }
         }
         const bool looks = (step_ + n++) % 8 == 0;
-        if (looks) b.seesPlayer = m.sees(b.j.pos + Vec3{0, 0, head(b)}, eye);
+        b.dazed = std::max(0.f, b.dazed - dt);
+        if (looks) {
+            constexpr float kClears = .3f, kNear = 600;  // FXC_Vampire_4_NearsightAOE_Nearsight and Buff_Vampire_4_NearsightAOE_NearSight_Infinite
+            const Vec3 from = b.j.pos + Vec3{0, 0, head(b)};
+            if (glared(b, m)) b.dazed = kClears;
+            b.seesPlayer = !unseen && (b.dazed <= 0 || norm(eye - from) < kNear) && m.sees(from, eye);
+        }
         b.ant = b.j;
         b.before = b.motion;
         suspect(b, m, player, dt);

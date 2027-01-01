@@ -9,6 +9,9 @@
 #include <utility>
 
 namespace {
+    constexpr const char* kOnHand = "Hand:";  // and the bone of the arms the effect is on
+    constexpr const char* kFacing = "Viewer";  // it turns to who looks; then, how fast it goes
+    constexpr const char* kAlong = "Way";  // it points where it was thrown to
     constexpr int kInWorld = 4;  // see the extractor
     constexpr float kTrip = .05f, kStays = 5;  // seconds a thrown knife takes to get there and stays on the wall: ours
     // FXC_Wushu_4_SmokeNearsight and its parent
@@ -106,6 +109,11 @@ bool AbilityView::init(Renderer& v, const std::filesystem::path& file, std::stri
         for (size_t n = l.count(4); n > 0; n--) e.ends.push_back(l.text());
     }
     o->fx.read(l, d, o->mat.size(), false);
+    for (FxPlace& p : o->fx.places)
+        if (p.point.starts_with(kFacing)) {
+            if (const float pace = float(std::atof(p.point.c_str() + std::strlen(kFacing))); pace > 0) p.pace = pace;
+            p.point = kFacing;
+        }
     for (size_t left = l.count(8); left > 0; left--) {
         o->sounds.push_back(readEvent(l));
         auto& curves = o->curves.emplace_back();
@@ -160,6 +168,8 @@ void AbilityView::forget() {
     now_ = next_ = nullptr;
     flights_.clear();
     sounding_.clear();
+    asides_.clear();
+    facings_.clear();
     data_.reset();
 }
 
@@ -181,11 +191,15 @@ void AbilityView::quiet(Sound* sound) {
     if (!data_) return;
     if (sound)
         for (const auto& [name, e] : data_->events)
-            for (int s : e.stops) sound->stop(data_->sounds[size_t(s)]);
+            // what ends by itself too: the one of the end of an ultimate is longer than the wait to come back
+            for (const auto* of : {&e.starts, &e.stops})
+                for (int s : *of) sound->stop(data_->sounds[size_t(s)]);
     for (Particles* p : {&world_, &mine_, &held_}) p->clear();
     now_ = next_ = nullptr;
     flights_.clear();
     sounding_.clear();
+    asides_.clear();
+    facings_.clear();
 }
 
 void AbilityView::turnOff(const std::string& name, int id) {
@@ -194,25 +208,31 @@ void AbilityView::turnOff(const std::string& name, int id) {
     world_.turnOff(name + '@' + std::to_string(id % kInWorld));
 }
 
-void AbilityView::effect(const std::string& name, int id, const Vec3& at) {
+void AbilityView::effect(const std::string& name, int id, const Vec3& at, const Vec3& eye, const Vec3& way) {
     const std::string there = name + '@' + std::to_string(id % kInWorld);
-    bool inHands = false, onEyes = false, onGround = false;
+    bool inHands = false, onEyes = false, onGround = false, faces = false, points = false;
     for (const FxPlace& p : data_->fx.places)
-        if (p.action == name) (p.point == "Held" ? inHands : p.point == "Ground" ? onGround : onEyes) = true;
+        if (p.action == there && p.point == kFacing) {
+            if (facings_.size() >= 16) facings_.erase(facings_.begin());
+            facings_.push_back({id, at});
+            faces = true;
+        } else if (p.action == there && p.point == kAlong) points = true;
+        else if (p.action == name) (p.point == "Held" || p.point.starts_with(kOnHand) ? inHands : p.point == "Ground" ? onGround : onEyes) = true;
     if (inHands) held_.bind(data_, data_->fx, data_->pin, name, false, {});
     if (onEyes) mine_.bind(data_, data_->fx, data_->pin, name, false, {});
     if (onGround) world_.bind(data_, data_->fx, data_->pin, name, false, {});
-    world_.release(data_, data_->fx, data_->pin, there, {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, at.x, at.y, at.z, 1}, id, true);
+    const Matrix still{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, at.x, at.y, at.z, 1};
+    world_.release(data_, data_->fx, data_->pin, there, faces ? facing(at, eye - at) : points ? facing(at, way) : still, id, true);
     if (!data_->ended.contains(name)) return;
     for (Particles* p : {&held_, &mine_}) p->keep(name);
     world_.keep(there);
 }
 
-void AbilityView::play(const std::string& event, Sound* sound, const Ear& ear, int id, const Vec3& at, float strength) {
+void AbilityView::play(const std::string& event, Sound* sound, const Ear& ear, int id, const Vec3& at, float strength, const Vec3& way) {
     if (!data_) return;
     if (event == "reset") return quiet(sound);
     if (event == "down") return start(nullptr);
-    effect(event, id, at);
+    effect(event, id, at, ear.at, way);
     for (const auto& [events, line] : data_->lines)
         if (std::find(events.begin(), events.end(), event) != events.end()) said.push_back(line);
     const auto found = data_->events.find(event);
@@ -246,12 +266,28 @@ void AbilityView::update(AbilityKit& kit, Sound* sound, const Ear& ear, float al
     const auto events = std::exchange(kit.events, {});
     if (!data_) return;
     if (!std::exchange(drawn_, false)) newSway_ = true;
-    for (const AbilityEvent& e : events) play(e.name, sound, ear, e.id, e.at, e.strength);
+    std::erase_if(asides_, [&](const Aside& a) { return std::none_of(kit.thrown.begin(), kit.thrown.end(), [&](const Thrown& t) { return t.id == a.id; }); });
+    const auto seen = [&](const Thrown& t) {
+        const Vec3 p = t.before + (t.pos - t.before) * alpha;
+        if (t.joins <= 0) return p;
+        auto a = std::find_if(asides_.begin(), asides_.end(), [&](const Aside& q) { return q.id == t.id; });
+        if (a == asides_.end()) a = asides_.insert(a, {t.id, leftHand_ - p});
+        return p + a->off * std::max(0.f, 1 - t.age / t.joins);
+    };
+    for (const AbilityEvent& e : events) {
+        const auto t = std::find_if(kit.thrown.begin(), kit.thrown.end(), [&](const Thrown& q) { return q.id == e.id; });
+        const bool flies = t != kit.thrown.end();
+        play(e.name, sound, ear, e.id, flies && t->joins > 0 ? seen(*t) : e.at, e.strength, flies ? t->vel : Vec3{});
+    }
     world_.carry([&](int id, Matrix& m) {
         for (const Thrown& t : kit.thrown)
             if (t.id == id) {
-                const Vec3 p = t.before + (t.pos - t.before) * alpha;
-                m = facing(p, t.vel);
+                m = facing(seen(t), t.vel);
+                return true;
+            }
+        for (size_t k = facings_.size(); k-- > 0;)
+            if (facings_[k].id == id) {
+                m = facing(facings_[k].at, ear.at - facings_[k].at);
                 return true;
             }
         return false;
@@ -373,7 +409,10 @@ bool AbilityView::fog(Renderer& v, const Frame& f, const AbilityKit& kit) {
 
 const char* AbilityView::holding(const AbilityKit& kit) const {
     if (kit.ammo >= 0) return "held";
-    return now_ && now_->name.starts_with("smoke") ? "smoke" : "";
+    if (now_)
+        for (const auto& [name, sway] : data_->sways)
+            if (now_->name.starts_with(name) && (now_->name.size() == name.size() || now_->name[name.size()] == '.')) return name.c_str();
+    return "";
 }
 
 // As in the program of the arms (FP_Core_AnimGraph), the same one of the weapons: see Weapon::applySway and Weapon::update.
@@ -526,6 +565,7 @@ void AbilityView::drawHands(Renderer& v, const Frame& f, const Hands& hands, con
     const Matrix inHand = f.leftHanded ? mirrored(eyeOf(f.cam)) : eyeOf(f.cam);
     const Matrix body = Matrix{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, -kArmsEye, 1} * inHand;
     const std::vector<Matrix> posed = placed(d.arms, arms);
+    if (const int bone = d.arms.bone("L_WeaponPoint"); bone >= 0) leftHand_ = fromEye(posed[size_t(bone)] * body);
     BoneMatrices ofHands{};
     const auto& g = handsPose_.of(hands, d.arms, posed, body, f.dt);
     for (size_t i = 0; i < g.size(); i++) ofHands[i] = hands.model.inverse[i] * g[i] * body;
@@ -539,7 +579,12 @@ void AbilityView::drawHands(Renderer& v, const Frame& f, const Hands& hands, con
         const int bone = d.held.bone(("Knife" + std::to_string(k)).c_str());
         places_.push_back((bone >= 0 ? bones[size_t(bone)] : bones[0]) * socket);
     }
-    held_.step(f.dt, 0, [&](const std::string&, Matrix& at) {
+    held_.step(f.dt, 0, [&](const std::string& point, Matrix& at) {
+        if (point.starts_with(kOnHand)) {
+            const int bone = d.arms.bone(point.c_str() + std::strlen(kOnHand));
+            at = (bone >= 0 ? posed[size_t(bone)] : Matrix{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}) * body;
+            return true;
+        }
         at = inHand;
         const Vec3 from = transformPoint(left_, eyeOf(f.cam));
         at[12] = from.x;

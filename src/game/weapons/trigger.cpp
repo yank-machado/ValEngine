@@ -31,7 +31,7 @@ void Trigger::step(float dt, const WeaponStats& n, bool heats, const TriggerStat
             bullets = shoot({true, lag, n.alt.fireRate});
             remaining_--;
             // BurstRecoveryTime starts once the last shot's own interval is over: Bulldog 2.1 bursts per second, Stinger 2.1
-            wait_ += 1 / n.alt.fireRate + (remaining_ > 0 && bullets > 0 ? 0 : n.alt.pause);
+            wait_ += (1 / n.alt.fireRate + (remaining_ > 0 && bullets > 0 ? 0 : n.alt.pause)) / s.faster;
             if (remaining_ == 0 || bullets == 0) {
                 remaining_ = 0;
                 break;
@@ -41,7 +41,7 @@ void Trigger::step(float dt, const WeaponStats& n, bool heats, const TriggerStat
         const bool alt = alternating && !normal;
         const float rate = alt ? n.alt.fireRate : n.shot.fireRate * (s.aiming || s.slowed ? n.zoomFireRate : heats ? 1 + heatGain(streak_) : 1);
         if (!alt && s.held && !s.aiming) streak_++;
-        wait_ += 1 / rate;
+        wait_ += 1 / (rate * s.faster);
         (alt ? altRequest_ : request_) = 0;
         bullets = shoot({alt, lag, rate});
         if (alt || !n.automatic) break;

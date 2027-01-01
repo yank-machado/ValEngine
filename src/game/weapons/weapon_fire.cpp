@@ -143,7 +143,7 @@ void Weapon::fire(const Trigger::Shot& how, const ShotState& e, const Vec3& eye,
         bulletsInWorld(es, n.shot.range, n.shot.damage, false, world);
     }
     if (const WeaponInfo* i = findWeapon(item_->name); i && i->closes && e.aiming)
-        closes_ = 1 / (n.shot.fireRate * n.zoomFireRate);  // the scope waits for the whole firing state (DoesPreventZoomWhileFiring)
+        closes_ = 1 / (n.shot.fireRate * n.zoomFireRate * stim.fires);  // the scope waits for the whole firing state (DoesPreventZoomWhileFiring)
 }
 
 void Weapon::update(float dt, const WeaponButtons& b, ShotState state, const Vec3& eye, float yaw, float tilt, const World& world,
@@ -172,7 +172,7 @@ void Weapon::update(float dt, const WeaponButtons& b, ShotState state, const Vec
     applySway(dt, yaw, tilt, state.onGround);
     run(dt);
     dtFx_ += dt;
-    const float acts = quick_ ? dt * n.quickPace : dt;
+    const float acts = (quick_ ? dt * n.quickPace : dt) / (equipping() ? stim.equips : reloading() ? stim.reloads : 1);
     tAction_ += acts;
     for (Splice& e : splice_) e.t += dt;
     tShot_ += dt;
@@ -366,7 +366,8 @@ void Weapon::update(float dt, const WeaponButtons& b, ShotState state, const Vec
     state.aiming = aim_ >= 1;
     state.sight = aim_;
     state_ = state;
-    recoil_.step(dt, state);
+    // the recoil counts the time between shots by the fire rate of the weapon: faster, the same count goes by sooner
+    recoil_.step(dt * stim.settles, state);
     if (attachedTo) trigger_.stopBurst();
     // As in the game, each press starts the inspection over, as long as the weapon is doing nothing else.
     if (clickedInspect && !attachedTo && !b.shoot && aim_ <= 0 && !reloading())
@@ -385,10 +386,11 @@ void Weapon::update(float dt, const WeaponButtons& b, ShotState state, const Vec
     // Vandal, Phantom and Spectre lose fire rate with the sight open and only get it back when it has closed whole
     // (Comp_Gun_ZoomFiringRateModifier, OnZoomOutCompleted).
     slowed_ = aim_ >= 1 || (slowed_ && aim_ > 0);
-    trigger_.step(dt, n, heats, {b.shoot, state.aiming, attachedTo, moving, slowed_ && n.automatic && n.zoomFireRate < 1}, bullets, [&](const Trigger::Shot& s) {
-        fire(s, state, eye, yaw, tilt, world, sound);
-        return bullets;
-    });
+    trigger_.step(dt, n, heats, {b.shoot, state.aiming, attachedTo, moving, slowed_ && n.automatic && n.zoomFireRate < 1, stim.fires}, bullets,
+        [&](const Trigger::Shot& s) {
+            fire(s, state, eye, yaw, tilt, world, sound);
+            return bullets;
+        });
 }
 
 // Knife swings, in Ability_Melee_Base order: the quick ones in sequence (three, or as many as the skin says) and the heavy one. After each swing the game waits a

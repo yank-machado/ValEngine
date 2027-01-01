@@ -32,6 +32,7 @@ add_library(val_rules STATIC
   src/engine/render/occlusion.cpp
   src/game/abilities/ability_kit.cpp
   src/game/abilities/jett.cpp
+  src/game/abilities/reyna.cpp
   src/game/bots/bot_pose.cpp
   src/game/bots/bots.cpp
   src/game/drills/attack_drill.cpp
@@ -60,6 +61,8 @@ add_library(val_rules STATIC
   src/game/settings/keys.cpp
   src/game/spike/spike.cpp
   src/game/settings/settings.cpp
+  src/game/training/key_tap.cpp
+  src/game/training/tap_lab.cpp
   src/game/ui/chat_log.cpp
   src/game/ui/crosshair.cpp
   src/game/weapons/penetration.cpp
@@ -159,6 +162,7 @@ add_executable(ValEngine WIN32
   src/app/menu/settings_tabs.cpp
   src/app/menu/showcase.cpp
   src/app/menu/skin_pictures.cpp
+  src/app/menu/tap_page.cpp
   src/app/menu/training_page.cpp
   src/app/map_parts.cpp
   src/app/spike_play.cpp
@@ -191,7 +195,7 @@ target_compile_definitions(launcher PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN
 
 enable_testing()
 set(STATS_FILE "${CMAKE_SOURCE_DIR}/tests/weapon_stats.txt")
-foreach(name abilities chat movement recoil trigger bots crosshair rhythm light attack_drill defense_drill horde_drill drill_code spike narration training walls ways openings scene)
+foreach(name abilities chat movement recoil trigger bots crosshair rhythm light attack_drill defense_drill horde_drill drill_code spike narration training tap walls ways openings scene)
   add_executable(${name}_tests tests/${name}_tests.cpp)
   target_link_libraries(${name}_tests PRIVATE val_rules)
   target_compile_definitions(${name}_tests PRIVATE STATS_FILE="${STATS_FILE}")

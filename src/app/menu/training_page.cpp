@@ -81,8 +81,9 @@ TrainingPage::Sessions TrainingPage::choose(const std::vector<TrainingSession>& 
 }
 
 void TrainingPage::draw(const Training& training, int& tab) {
-    tab = std::clamp(tab, 0, 1);
-    kit.subtabs({"CHARTS", "SESSIONS"}, tab);
+    tab = std::clamp(tab, 0, kTaps);
+    kit.subtabs({"CHARTS", "SESSIONS", "TAPS"}, tab);
+    if (tab == kTaps) return;
     const std::vector<TrainingSession>& all = training.sessions();
     const float wide = std::min(kit.width() - 152, 1500.f), left = kit.center() - wide / 2;
     if (all.empty()) {

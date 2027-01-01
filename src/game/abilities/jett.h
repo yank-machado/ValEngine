@@ -6,7 +6,7 @@ class Jett : public AbilityKit {
 public:
     static constexpr int kDaggers = 5;
     Jett() { refill(); }
-    const char* file() const override { return "Jett.abilities"; }
+    const char* name() const override { return "Jett"; }
     void refill() override;
     void drop() override;
     void push(Command& c, const Player& player, const World& world, float dt) const override;
@@ -25,6 +25,7 @@ private:
     void answer(const AbilityInput& in, const Player& player);
     bool canDash() const { return hands_ != Dash && (wind_ == Primed || wind_ == Bonus); }
     void say(const std::string& name, int id = 0, const Vec3& at = {}, float strength = 1) { events.push_back({name, id, at, strength}); }
+    void shout(const std::string& name) { events.push_back({name, 0, {}, 1, true}); }
     void glide(bool glides, const AbilityInput& in, const Player& player, float dt);
     void throwSmoke(const AbilityInput& in);
     void fly(const AbilityInput& in, const World& world, float dt);
