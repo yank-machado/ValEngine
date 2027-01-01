@@ -112,6 +112,7 @@ Options readOptions() {
             t.yaw = float(_wtof(argv[9])) * 0.0174532925f;
         }
         readEnvironment(t);
+        o.horde = isOn("VAL_HORDE");
     } else if (argc >= 3 && std::wstring(argv[1]) == L"--map")
         o.map = argv[2];
     LocalFree(argv);

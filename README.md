@@ -83,6 +83,9 @@ be seen from where you stand, at its height, with the distance and the side it c
 place you are in, which becomes a ring on the floor, and the point under the crosshair, which shows when you stand in the ring; V again on it takes it
 out. They work with or without a drill, are in the options of the Match page, and your marks are saved in `pixels/`, a file for each map.
 
+The Progress page of the menu shows how your training goes: accuracy, headshots, reaction and time to kill in each session, of every drill
+and of the skins range. They are kept in `training.txt`, only on your computer.
+
 Some pieces of a map move or break, as in the game: on Ascent, the doors of A and B start open and F at their switch ("Use Object" in the
 Controls page) closes and opens them, bullets turn them red and then destroy them, and the plates in mid and the glass of A break. Each round puts everything back.
 
@@ -90,10 +93,9 @@ You play as Jett in every mode but the rhythm one: smoke (C, hold to bend it), U
 Blade Storm (X, left button for one knife, right button for all of them), and holding the jump key glides. The keys are in the Controls
 page. Smokes also hide you from the bots.
 
-### Planned
-
-- **Horde, as a drill.** Enemies that come from every side, without end, used to be a mode of its own. It was removed because it is not
-  worth a whole mode: it is planned to come back as a drill, next to the others.
+The horde is a drill that needs no editor, in any map: enemies run to you from every side, without end, and the streak goes back to zero when one
+gets to you. Choose "Play the horde" in the main menu, or start it where you stand in the Match page of the Esc menu, which also says how
+many come at once, how they move and whether they shoot.
 
 ## Build
 
@@ -114,6 +116,7 @@ Then open `ValEngine.exe`, which the build leaves in the folder of the project. 
 - `src/game`: player, weapons, bots, maps and modes
 - `src/app`: window, menus and the main loop
 - `tools/extractor`: reads the game files into `data/`
+- `tools/coach`: measures the training logs and says [what to train](docs/COACH.md)
 - `tests`: automatic tests
 
 See [Architecture](docs/ARCHITECTURE.md) to change or add something, and [Testing](docs/TESTING.md) to check it. The game can stay

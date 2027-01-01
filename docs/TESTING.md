@@ -21,7 +21,7 @@ powershell -ExecutionPolicy Bypass -File tools/dev.ps1 publish
 
 The played copy may live in a folder of its own, with only what the game needs: `local/play-folder.txt` has its path in the first line.
 Then the left column is in that folder, `dev.ps1` publishes there, with that `ValEngine.exe`, the key and the mappings, and the one of
-the project opens that one. Without the file, everything is in the project. What the person makes (settings, drills, beatmaps, skins in
+the project opens that one. Without the file, everything is in the project. What the person makes (settings, drills, beatmaps, training sessions, skins in
 use) only exists there: never delete it. Copies between the two take almost no space, and deleting on one side leaves the other as it is.
 
 - `dev.ps1 data` creates `build/data`, or brings what is new from `data`. It takes almost no space. **Extract to `build/data`, never
@@ -61,6 +61,7 @@ folder. It is `ValEngine.exe --test <folder> <fps> <menu> [map]` underneath. The
 | `VAL_SHOP`, `VAL_FULLSCREEN`, `VAL_CROSSHAIR`, `VAL_TOGGLE`, `VAL_VOLUME`, `VAL_BLOOD`, `VAL_VOICES`, `VAL_TRACERS`, `VAL_BLOOM`, `VAL_NOFX` | interface, sound and image |
 | `VAL_SONG`, `VAL_SONG_FROM`, `VAL_EDITOR`, `VAL_NEW_SONG` | rhythm mode: beatmap to open, with its full path; second where it starts; `1` with the menu open shows the editor, and `VAL_NEW_SONG=1` makes it place the first orbs, which are saved in the file. `VAL_ACTION=hunt` plays the song |
 | `VAL_DRILL` | name of a file of `build/drills`, without extension: plays it on the map; with `VAL_EDITOR=1`, opens it in the editor, from `VAL_EYE`. Needs `VAL_BOTS` to show anybody |
+| `VAL_HORDE` | `1` plays the horde in the most open place of the map. `VAL_BOTS` says how many come at once, and `VAL_BOTS_MODE` how: `0`-`6`, as in `Approach`, and `a` for them to shoot. The result is in `horde.txt` |
 | `VAL_CLIPBOARD` | what the clipboard has when the test starts: a drill code, a crosshair code. The one of the computer is not touched |
 | `VAL_SONG_VIDEO` | `1` shows the video of the song, in the game and in the editor; without it, the map |
 | `VAL_UPDATE` | `1` with the menu open presses the update button at 2 s. Only in a separate copy of the project |
@@ -76,7 +77,8 @@ folder. It is `ValEngine.exe --test <folder> <fps> <menu> [map]` underneath. The
 | `VAL_FX_LOG`, `VAL_FX_HIDE` | study: writes to that file which particles are drawn; does not draw the particles whose name (`action|effect|emitter#number|`) contains that text, or draws only those with a `!` before it |
 | `VAL_TRACE` | pose of every frame in `trace.txt` |
 
-`chat.txt`, in the folder of the results, has what the chat said.
+`chat.txt`, in the folder of the results, has what the chat said. `training.txt` has the training session, and what was
+already in it shows in the Progress page (`VAL_TAB=7`).
 
 ## Study commands
 

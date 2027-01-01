@@ -34,6 +34,7 @@ void App::loadingPicture(float done, float alpha) {
         if (level.isSkinsRange) title = "SKINS RANGE";
         DrillPlan plan;
         if (!options.drill.empty() && loadPlan(plan, options.drill)) what = plan.fullTitle();
+        if (options.horde) what = "Horde";
         what = upper(what);
     }
     const HudColor cream = MenuKit::cream(.95f * alpha), pale = HudColor{1, 1, 1, .75f * alpha}, faint = HudColor{1, 1, 1, .5f * alpha};

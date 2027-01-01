@@ -41,6 +41,8 @@ struct Settings {
     float botsRank = 3;  // see kRanks
     float drillAmmo = 1;  // in drills: 0 the magazine never empties, 1 only the reserve, 2 as in a match
     float pixelOpenings = 0, pixelMarks = 1;  // over the map: where angles open, and what the player marked
+    float recordLog = 1, shotReport = 0;  // the detailed log of the training (docs/TRAINING_LOG.md); the last shots explained on the screen
+    float hordeApproach = 0, hordeCount = 5, hordeShoot = 0;  // the horde: see Approach; enemies at the same time; 1: they shoot too
     float outline = 1, outlineColor = 0;  // see BotHighlight
     // only for the tests: bots that appear around the player on an open map; see BotsMode
     float botsEnabled = 0, botsCount = 3, botsMode = 0;

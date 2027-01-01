@@ -38,6 +38,7 @@ void App::drawHud() {
         hudPixels();
         if (!rhythm) hudGame();
         hudTop();
+        hudShots();
         gameHud.drawVersion(options.version);
         hudChat();
         if (valid[ActScoreboard]) hudBoard();
@@ -214,7 +215,8 @@ void App::hudBoard() {
     } else if (drill) {
         board.place = drillTitle;
         board.columns = {{"KILLS", 0, {text(s.kills)}}, {"DEATHS", 0, {text(deaths)}}, {"ACCURACY", 0, {percent(s.hits, s.shots)}},
-            {"HS %", 0, {percent(s.head, s.hits)}}};
+            {"HS %", 0, {percent(s.head, s.hits)}},
+            {"REACTION", 0, {s.reactions.empty() ? "-" : text(int(std::lround(middleOf(s.reactions) * 1000))) + " ms"}}};
         for (const auto& [name, value] : drill->columns()) board.columns.push_back({name, 0, {value}});
     } else {
         // nobody plays from afar: the ping never changes

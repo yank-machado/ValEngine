@@ -140,8 +140,11 @@ void App::mapDrills(const std::wstring& map, const std::string& title) {
     constexpr float kButton = 240;
     const ImVec2 button{at.x + size.x - kButton - 20, at.y + size.y - 64};
     if (kit.button("WALK THE MAP", button, {kButton, 46})) go(map);
-    const std::string why = "Alone, to explore it or to make a drill";
-    art.text(HudArt::Regular, 11, {button.x - 20 - art.measure(HudArt::Regular, 11, why).x, button.y + 14}, why, MenuKit::cream(.75f));
+    const ImVec2 second{button.x - kButton - 12, button.y};
+    if (kit.button("PLAY THE HORDE", second, {kButton, 46})) go(map, {}, true);
+    const std::string why = "Enemies from every side, or alone to explore";
+    const float whyX = second.x - 20 - art.measure(HudArt::Regular, 11, why).x;
+    if (whyX > at.x + 26 + art.measure(HudArt::Title, 46, title).x + 24) art.text(HudArt::Regular, 11, {whyX, button.y + 14}, why, MenuKit::cream(.75f));
 
     std::array<std::vector<const SavedDrill*>, 2> sides;
     for (const SavedDrill& d : drillsOf(textOf(map))) sides[d.defense].push_back(&d);

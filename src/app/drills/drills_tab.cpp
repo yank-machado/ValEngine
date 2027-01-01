@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cstdio>
 
+static DrillPlace placeOf(const DrillPlan& plan) { return plan.defense ? DefenseDrill::place(plan) : AttackDrill::place(plan); }
+
 // Only in a map of the game.
 bool App::takesDrills() const {
     return level.hasMap && !level.isBackdrop && !level.isSkinsRange && !rhythm;
@@ -13,17 +15,16 @@ bool App::takesDrills() const {
 std::filesystem::path App::drillsFolder() const { return dataFolder.parent_path() / L"drills"; }
 
 // The rules of the match change to those of what is open now: a drill, the editor or the map as it was.
-void App::changeMatch(const DrillPlan* plan) {
+void App::changeMatch(const std::optional<DrillPlace>& place, const std::string& title) {
     stopRoundSounds();
     if (!drillHome) drillHome = {level.start, level.startYaw};
-    if (plan) {
-        level.drill = plan->defense ? DefenseDrill::place(*plan) : AttackDrill::place(*plan);
+    level.drill = place;
+    if (place) {
         level.start = {};
-        level.start.pos = plan->start + Vec3{0, 0, 1};
-        level.startYaw = plan->yaw;
-        drillTitle = plan->fullTitle();
+        level.start.pos = place->start + Vec3{0, 0, 1};
+        level.startYaw = place->yaw;
+        drillTitle = title;
     } else {
-        level.drill.reset();
         level.start = drillHome->first;
         level.startYaw = drillHome->second;
     }
@@ -46,8 +47,24 @@ void App::playDrill(const std::filesystem::path& file) {
     editor.reset();
     if (plan.defense) drill = std::make_unique<DefenseDrill>(plan, level.world(), ways.valid() ? ways.get() : nullptr);
     else drill = std::make_unique<AttackDrill>(plan, level.world(), ways.valid() ? ways.get() : nullptr);
-    changeMatch(&plan);
+    changeMatch(placeOf(plan), plan.fullTitle());
     chat.drill(drillTitle, int(settings.botsRank), int(settings.drillAmmo), time);
+    ui.menuOpen = ui.shopOpen = false;
+}
+
+void App::playHorde(bool here) {
+    if (!ways.valid()) return;
+    const std::shared_ptr<const Ways> all = ways.get();
+    std::optional<HordeDrill::Start> from;
+    if (!here) from = HordeDrill::open(level.world(), *all);
+    else if (const int at = all->nearest(player.pos); at >= 0) from = {all->at(at), yaw};
+    if (!from) return tellOfDrills("There is no room for the horde here. Try another place of the map.");
+    drillFile.clear();
+    editor.reset();
+    drill = std::make_unique<HordeDrill>(from->pos, level.world(), all);
+    changeMatch(HordeDrill::place(from->pos, from->yaw), "Horde");
+    chat.drill(drillTitle, int(settings.botsRank), int(settings.drillAmmo), time);
+    subpage[MatchPage] = kHordeTab;
     ui.menuOpen = ui.shopOpen = false;
 }
 
@@ -60,7 +77,7 @@ void App::editDrill(const std::filesystem::path& file) {
     bots.pilot = nullptr;
     drill.reset();
     editor = std::make_unique<DrillEditor>(plan, file);
-    changeMatch(&plan);
+    changeMatch(placeOf(plan), plan.fullTitle());
     // stays where the player was looking from
     editor->eye = test.hasCamera ? test.camera.eye : eye;
     yaw = test.hasCamera ? test.camera.yaw : side;
@@ -122,7 +139,7 @@ void App::leaveDrill() {
     editor.reset();
     drill.reset();
     drillFile.clear();
-    changeMatch(nullptr);
+    changeMatch({});
 }
 
 // The keys of the drills made here: from playing one to changing it and back.
@@ -168,10 +185,31 @@ void App::drillRows() {
     if (kit.dropdown("Difficulty of the Bots", rank, ranks)) settings.botsRank = float(rank);
     if (kit.dropdown("Ammo", ammo, {"Endless magazine", "Endless, with reloading", "As in a match"})) settings.drillAmmo = float(ammo);
     abilityRow();
-    kit.onOff("Bots Shoot Back", settings.botsShoot);
+    kit.onOff("Bots Shoot Back", settings.botsShoot, "The horde has its own, in HORDE.");
     kit.onOff("Armor", settings.botsArmor);
     kit.onOff("Show Hitboxes", settings.botsHitboxes);
     pixelRows();
+}
+
+void App::hordePage() {
+    const bool isHorde = horde();
+    if (kit.side(isHorde ? "MOVE THE HORDE HERE" : "PLAY THE HORDE HERE")) return playHorde(true);
+    if (kit.side("PLAY IN AN OPEN PLACE")) return playHorde(false);
+    if (drill && kit.side("LEAVE THE DRILL")) {
+        leaveDrill();
+        ui.menuOpen = false;
+        return;
+    }
+    if (isHorde) kit.sideText(keyName(settings.keys.t[ActRestart][0]) + " starts it again.");
+    if (drillNoticeShows()) kit.sideText(drillNotice);
+    kit.beginList("horde", MenuKit::kUnderSubtabs);
+    kit.section("HORDE");
+    int way = int(settings.hordeApproach), count = int(settings.hordeCount);
+    if (kit.dropdown("Movement", way, {"Mixed", "Straight", "Strafing", "Jumping", "Crouching", "Stop and go", "Circling"})) settings.hordeApproach = float(way);
+    if (kit.slider("Enemies at the Same Time", count, 1, HordeDrill::kMostAtOnce)) settings.hordeCount = float(count);
+    kit.onOff("Enemies Shoot Back", settings.hordeShoot, "Off, they only run to you. On, they also stop on the way to shoot.");
+    kit.note("Enemies run to you from every side of the map, without end. The streak goes back to zero when one gets to you. Difficulty, ammo and armor are in OPTIONS.");
+    kit.endList();
 }
 
 // What is being made in the editor.
@@ -257,14 +295,15 @@ void App::drillsPage() {
         return planRows();
     }
     if (drill) {
-        if (kit.side("EDIT THIS DRILL")) return editDrill(drillFile);
-        if (kit.side("COPY DRILL CODE")) shareDrill(drillFile);
+        const bool made = !drillFile.empty();
+        if (made && kit.side("EDIT THIS DRILL")) return editDrill(drillFile);
+        if (made && kit.side("COPY DRILL CODE")) shareDrill(drillFile);
         if (kit.side("LEAVE THE DRILL")) {
             leaveDrill();
             ui.menuOpen = false;
             return;
         }
-        kit.sideText(keyName(settings.keys.t[ActRestart][0]) + " starts it again and F6 goes to the editor.");
+        kit.sideText(keyName(settings.keys.t[ActRestart][0]) + " starts it again" + (made ? " and F6 goes to the editor." : "."));
     } else {
         const bool defense = subpage[MatchPage] == 1;
         if (kit.side(defense ? "NEW DEFENSE DRILL" : "NEW ATTACK DRILL")) return newDrill(defense);
