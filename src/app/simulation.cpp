@@ -35,7 +35,7 @@ void App::readKeys() {
     for (int q = 0; q < 2; q++) {
         const long turns = std::exchange(ui.wheel[q], 0);
         // with the chat open the wheel is only its own
-        const bool scrolls = chatOpen && chatShows() && !ui.shopOpen;
+        const bool scrolls = chat.open && chatShows() && !ui.shopOpen;
         if (scrolls && turns) gameHud.scrollChat(float(q ? -turns : turns));
         pressed[size_t(kWheelUp + q)] = turns > 0 && !scrolls && !test.on;
     }
@@ -53,7 +53,7 @@ void App::readKeys() {
         clicked[q] = valid[q] && (turned || !wasValid[q]);
     }
     wasValid = valid;
-    if (clicked[ActChat] && chatShows()) chatOpen = !chatOpen;
+    if (clicked[ActChat] && chatShows()) chat.open = !chat.open;
     if (ui.captureAction >= 0) captureKey();
     if (!ui.menuOpen && hasWeapons && clicked[ActShop]) ui.shopOpen = !ui.shopOpen && !editor;
 }

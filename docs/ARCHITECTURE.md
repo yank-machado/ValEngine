@@ -80,9 +80,9 @@ how a new version is found, downloaded and installed.
   the screen and the scoreboard (Tab); `HudArt` holds the images, sizes and curves of
   `Game.hud`, which `Hud.cs` reads from the widgets of the game. `App` only tells it what happened. Each mode fills the
   scores, the clock and the columns in `hudTop` and `hudBoard` (`hud.cpp`).
-- **Something to tell the player:** `chat.say(channel, text, time)`, from anywhere in `App`, in any mode; `chat.change` rewrites the
-  line of something that goes on. `ChatLog` has the rules and the file (`data/chat.log`), `chat_hud.cpp` the look of the chat of the
-  game, and `src/app/chat.cpp` what is told everywhere: readings, errors, rounds, deaths, and stops of the image. A background
+- **Something to tell the player:** `chat.say(channel, text, time)`, from anywhere in `App`, in any mode. `GameChat` (`src/app/chat.h`) has
+  the words, and tells each thing once; `ChatLog` has the rules and the file (`data/chat.log`), `chat_hud.cpp` the look of the chat of the
+  game, and `src/app/chat_play.cpp` what is told everywhere: readings, errors, rounds, and stops of the image. A background
   reading is told by its line in `game_data.cpp`, and a new error text by a line in `chatErrors`.
 - **Something new to read from VALORANT:** a line in `src/app/game_data.cpp` (file, version, command of the extractor, log and the names on
   the screen and in the chat), one in `tools/extractor/DataFiles.cs` (how it is read) and one in `data_versions.txt`. What the game needs to open

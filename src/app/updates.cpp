@@ -23,9 +23,9 @@ void App::pollUpdater() {
         return;
     }
     const auto view = program.updater->view();
-    if (view.stage == Stage::Offered && !updateReady() && std::exchange(chatTold["version"], view.version) != view.version)
+    if (view.stage == Stage::Offered && !updateReady() && chat.isNews("version", view.version))
         chat.say(ChatLog::Channel::System, "Version " + view.version + " is available: Esc, then Update", time);
-    if (std::string& failed = program.notOpened; !failed.empty() && std::exchange(chatTold["not opened"], failed) != failed)
+    if (const std::string& failed = program.notOpened; !failed.empty() && chat.isNews("not opened", failed))
         chat.say(ChatLog::Channel::Warning, "The new version did not open, and this one came back", time);
     // the press of the button goes as far as opening the new version, but never in the middle of a fight
     if (view.stage == Stage::Ready && ui.menuOpen && !std::exchange(program.restarted, true)) openUpdate(level.name);

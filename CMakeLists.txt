@@ -124,6 +124,7 @@ add_executable(ValEngine WIN32
   src/app/app.cpp
   src/app/loading.cpp
   src/app/chat.cpp
+  src/app/chat_play.cpp
   src/app/combat.cpp
   src/app/crosshair_view.cpp
   src/app/drawing.cpp
@@ -191,6 +192,9 @@ target_link_libraries(kill_banner_tests PRIVATE val_game)
 add_test(NAME kill_banner COMMAND kill_banner_tests ${CMAKE_BINARY_DIR}/data/banners -)
 add_executable(game_data_tests tests/game_data_tests.cpp src/app/game_data.cpp)
 target_link_libraries(game_data_tests PRIVATE val_game imgui)
+add_executable(game_chat_tests tests/game_chat_tests.cpp src/app/chat.cpp src/app/game_data.cpp)
+target_link_libraries(game_chat_tests PRIVATE val_game imgui)
+add_test(NAME game_chat COMMAND game_chat_tests)
 add_test(NAME game_data COMMAND game_data_tests "${CMAKE_SOURCE_DIR}/data_versions.txt")
 add_executable(fake_game WIN32 tests/fake_game.cpp)
 add_executable(update_tests tests/update_tests.cpp)

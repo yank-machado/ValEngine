@@ -280,7 +280,7 @@ void App::suffer(const Vec3& eye) {
         if (narrates()) narrator.say(sound, life > 0 ? narration.hurt(b.damage) : narration.died());
         if (life <= 0) {
             die(b.region, d * (-1 / n));
-            chatDeath(b);
+            chat.death(fighter(b.agent).name, b, time);
             gameHud.killed({fighter(b.agent), fighter(-1), gunName(b.gun), b.region == Head, b.wall}, time);
         }
     }
