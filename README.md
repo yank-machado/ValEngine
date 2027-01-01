@@ -78,6 +78,14 @@ until you leave.
 Any of them can have the spike already planted: point at a bomb site and press G in the editor, and say in the menu how long until it
 explodes. In an attack drill it is yours, and they come to defuse it; in a defense drill it is theirs, and only defusing it (hold 4) wins.
 
+To train where to aim before an enemy shows up, N draws an orange line at every place around you where an angle opens: where a head would first
+be seen from where you stand, at its height, with the distance and the side it comes out to. They follow you as you move. V marks a pixel of your own: the
+place you are in, which becomes a ring on the floor, and the point under the crosshair, which shows when you stand in the ring; V again on it takes it
+out. They work with or without a drill, are in the options of the Match page, and your marks are saved in `pixels/`, a file for each map.
+
+The Progress page of the menu shows how your training goes: accuracy, headshots, reaction and time to kill in each session, of every drill
+and of the skins range. They are kept in `training.txt`, only on your computer.
+
 Some pieces of a map move or break, as in the game: on Ascent, the doors of A and B start open and F at their switch ("Use Object" in the
 Controls page) closes and opens them, bullets turn them red and then destroy them, and the plates in mid and the glass of A break. Each round puts everything back.
 
@@ -87,10 +95,9 @@ Reyna: Leer (C, left button to throw it), which leaves near-sighted the bots tha
 (Q, heals, also over the full life) and Dismiss (E, nothing hurts you; E again ends it). With Empress (X) she shoots faster, each kill heals
 by itself and Dismiss hides her from the bots. The keys are in the Controls page.
 
-### Planned
-
-- **Horde, as a drill.** Enemies that come from every side, without end, used to be a mode of its own. It was removed because it is not
-  worth a whole mode: it is planned to come back as a drill, next to the others.
+The horde is a drill that needs no editor, in any map: enemies run to you from every side, without end, and the streak goes back to zero when one
+gets to you. Choose "Play the horde" in the main menu, or start it where you stand in the Match page of the Esc menu, which also says how
+many come at once, how they move and whether they shoot.
 
 ## Build
 
@@ -111,6 +118,7 @@ Then open `ValEngine.exe`, which the build leaves in the folder of the project. 
 - `src/game`: player, weapons, bots, maps and modes
 - `src/app`: window, menus and the main loop
 - `tools/extractor`: reads the game files into `data/`
+- `tools/coach`: measures the training logs and says [what to train](docs/COACH.md)
 - `tests`: automatic tests
 
 See [Architecture](docs/ARCHITECTURE.md) to change or add something, and [Testing](docs/TESTING.md) to check it. The game can stay

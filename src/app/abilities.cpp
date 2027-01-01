@@ -102,6 +102,7 @@ void App::applyAbilities() {
 // What was thrown in the last steps, and what is seen and heard of everything.
 void App::playAbilities() {
     if (!usesAbilities()) return;
+    for (const AbilityEvent& e : abilities->events) record.log.add(LogLine("ability").text("name", e.name), time);
     for (const AbilityEvent& e : abilities->events)
         if (e.loud && bots.pilot && botsActive()) bots.pilot->heard(player.pos);
     abilityView.update(*abilities, hasSound ? &sound : nullptr, {camera.eye, [this](const Vec3& from) { return sideOf(from, camera.eye); }, dt},
@@ -126,6 +127,7 @@ void App::abilityShot(const AbilityShot& s) {
         const Hit hit = botsActive() && !(drill && drill->wait() > 0)
             ? bots.shoot(b.from, dir, b.path.until, s.damage, drawAlpha, &b.path, s.count > 1) : Hit{};
         scoreboard.shot(hit, std::exchange(isNew, false));
+        if (hit.found) struck(hit);
         const float reach = hit.found ? hit.dist : b.path.until;
         abilityView.flies(s.first + k + 1, b.from + dir * reach, !hit.found && wall.found);
         if (hit.found) {

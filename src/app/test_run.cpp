@@ -22,20 +22,23 @@ void App::testSettings() {
         weapon.clearKills();  // the weapon read at start already wore the first one
     }
     settings.botsEnabled = test.bots.empty() ? 0.f : 1.f;
-    if (!test.bots.empty()) settings.botsCount = float(std::atof(test.bots.c_str()));
+    if (!test.bots.empty()) settings.botsCount = settings.hordeCount = float(std::atof(test.bots.c_str()));
     const auto has = [&](char c) { return test.botsMode.find(c) != std::string::npos; };
     settings.botsNear = has('p');
     if (has('c')) settings.botsHitboxes = 1;
     if (has('x')) settings.botsMode = 1;
     for (char m : test.botsMode)
-        if (m >= '0' && m <= '4') settings.botsMode = float(m - '0');
+        if (m >= '0' && m <= '6') {
+            settings.botsMode = float(std::min(m - '0', 4));
+            settings.hordeApproach = float(m - '0');
+        }
     if (has('s')) settings.outline = 0;
     if (has('h')) settings.showHud = 0;
     if (has('m')) settings.showChat = 0;
     if (has('b')) settings.killBanner = 0;
-    settings.botsShoot = has('a');
-    if (!test.crosshairCode.empty() && !parseCode(test.crosshairCode, settings.crosshairs[0], crosshairNotice))
-        std::ofstream(test.folder / L"crosshair.txt") << crosshairNotice;
+    settings.botsShoot = settings.hordeShoot = has('a');
+    if (std::string why; !test.crosshairCode.empty() && !parseCode(test.crosshairCode, settings.crosshairs[0], why))
+        std::ofstream(test.folder / L"crosshair.txt") << why;
     settings.musicVideo = settings.editorVideo = test.songVideo;
     if (test.tab >= 0) {
         page = std::min(test.tab, kPages - 1);
@@ -267,6 +270,8 @@ void App::testFinish() {
     if (elapsed() <= test.time) return;
     if (drill) std::ofstream(test.folder / L"drill.txt") << "kills " << scoreboard.kills << " streak " << drill->number() << " of_skins "
         << Weapon::match.total << " in_round " << Weapon::match.inRound << '\n';
+    if (const HordeDrill* h = horde()) std::ofstream(test.folder / L"horde.txt") << "kills " << scoreboard.kills << " deaths " << deaths << " reached " << h->reached()
+        << " best " << h->bestStreak() << " alive " << h->living() << " step_ms " << measures.stepMs << '\n';
     if (rhythm) std::ofstream(test.folder / L"rhythm.txt") << rhythm->summary() << " kills " << weapon.match.total << " in_round " << weapon.match.inRound << '\n';
     if (parts.rules().count()) {
         std::ofstream f(test.folder / L"parts.txt");

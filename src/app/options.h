@@ -76,6 +76,7 @@ struct TestOptions {
 struct Options {
     std::wstring map;  // --map <file>: a map converted by the extractor, or a built-in one by name; without it, the main menu
     std::filesystem::path drill;  // one made in the editor, to play as soon as the map opens
+    bool horde = false;  // instead of one of those
     std::filesystem::path exe;
     std::string version;  // of this delivery: tools/dev.ps1 leaves it in version.txt, next to the application
     TestOptions test;

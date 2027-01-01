@@ -10,7 +10,7 @@ const std::array<ActionInfo, kActionCount> kActionInfos{{{"forward", "Forward", 
     {"aim", "Alternate Fire / Aim Down Sights", VK_RBUTTON}, {"reload", "Reload", 'R'}, {"inspect", "Inspect Weapon", 'Y'},
     {"use", "Use Object (Doors)", 'F'}, {"spike", "Use Spike (Defuse)", '4'}, {"ability1", "Use/Equip Ability: 1", 'C'}, {"ability2", "Use/Equip Ability: 2", 'Q'},
     {"signature", "Use/Equip Ability: Signature", 'E'}, {"ultimate", "Use/Equip Ability: Ultimate", 'X'}, {"shop", "Weapon Menu", 'B'}, {"scoreboard", "Show Scoreboard", VK_TAB}, {"chat", "Open Chat", VK_RETURN},
-    {"restart", "Restart Drill", VK_F5}}};
+    {"restart", "Restart Drill", VK_F5}, {"angles", "Show Where Angles Open", 'N'}, {"mark_pixel", "Mark Pixel", 'V'}}};
 void Keys::standard() { for (size_t i = 0; i < t.size(); i++) t[i] = {kActionInfos[i].standard, 0}; }
 
 void Keys::bind(int action, int place, int key) {

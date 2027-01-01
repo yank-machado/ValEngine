@@ -40,13 +40,18 @@ add_library(val_rules STATIC
   src/game/drills/defense_drill.cpp
   src/game/drills/drill_code.cpp
   src/game/drills/drill_plan.cpp
+  src/game/drills/horde_drill.cpp
   src/game/drills/instincts.cpp
   src/game/drills/spike_routes.cpp
   src/game/drills/walker.cpp
   src/game/maps/map_list.cpp
   src/game/maps/map_parts.cpp
+  src/game/maps/openings.cpp
+  src/game/maps/pixel_marks.cpp
   src/game/maps/ways.cpp
   src/game/modes/narration.cpp
+  src/game/modes/training.cpp
+  src/game/modes/training_log.cpp
   src/game/player/footsteps.cpp
   src/game/player/movement.cpp
   src/game/rhythm/auto_map.cpp
@@ -154,11 +159,14 @@ add_executable(ValEngine WIN32
   src/app/menu/settings_tabs.cpp
   src/app/menu/showcase.cpp
   src/app/menu/skin_pictures.cpp
+  src/app/menu/training_page.cpp
   src/app/map_parts.cpp
   src/app/spike_play.cpp
   src/app/main.cpp
   src/app/narration.cpp
   src/app/options.cpp
+  src/app/pixels.cpp
+  src/app/pixels_play.cpp
   src/app/refresher.cpp
   src/app/rhythm/hit_sounds.cpp
   src/app/rhythm/rhythm_editor.cpp
@@ -168,6 +176,8 @@ add_executable(ValEngine WIN32
   src/app/setup.cpp
   src/app/simulation.cpp
   src/app/test_run.cpp
+  src/app/training_log_play.cpp
+  src/app/training_play.cpp
   src/app/updates.cpp
   src/app/window.cpp
   src/app/app.rc)
@@ -181,7 +191,7 @@ target_compile_definitions(launcher PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN
 
 enable_testing()
 set(STATS_FILE "${CMAKE_SOURCE_DIR}/tests/weapon_stats.txt")
-foreach(name abilities chat movement recoil bots crosshair rhythm light attack_drill defense_drill drill_code spike narration walls ways scene)
+foreach(name abilities chat movement recoil bots crosshair rhythm light attack_drill defense_drill horde_drill drill_code spike narration training walls ways openings scene)
   add_executable(${name}_tests tests/${name}_tests.cpp)
   target_link_libraries(${name}_tests PRIVATE val_rules)
   target_compile_definitions(${name}_tests PRIVATE STATS_FILE="${STATS_FILE}")

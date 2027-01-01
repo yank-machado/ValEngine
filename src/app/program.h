@@ -28,6 +28,7 @@ struct Program {
     struct Next {
         std::wstring map;  // the name of its file, without the extension
         std::filesystem::path drill;  // one made in the editor, to play as soon as the map opens
+        bool horde = false;  // instead of one of those
     };
     std::wstring map;  // the one chosen in the main menu
     bool defense = false;  // and the side of its drills

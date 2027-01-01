@@ -23,6 +23,15 @@ public:
     // Deviation of each bullet of the shot relative to the aim; then adds the shot to the burst. alt: alternate fire.
     // lag: how long ago, within the frame, the shot was fired
     std::vector<Deviation> fire(const ShotState& e, bool alt = false, float lag = 0);
+    // How the last shot was decided, to explain it afterwards. base: the recoil, known before the roll; each bullet is that plus its roll.
+    struct Roll {
+        Deviation base;
+        std::array<float, 3> cone{};  // as in errors
+        float burst = 0;
+        bool swapped = false, alt = false;  // swapped: the recoil was rolled to go to the other side
+        std::vector<Deviation> bullets;
+    };
+    const Roll& lastRoll() const { return roll_; }
     float error(const ShotState& e, bool alt = false) const;  // current maximum opening of the cone
     float errorShare(const ShotState& e, bool alt = false) const;  // 0 to 1, up to the largest opening of the burst
     std::array<float, 3> errors(const ShotState& e, bool alt = false) const;  // from shots only, from movement only and total
@@ -75,6 +84,7 @@ private:
     bool leftScope_ = false;  // the scope closed after the last shot
     const WeaponStats* n_ = nullptr;
     std::array<Memory, 3> m_;
+    Roll roll_;
     int active_ = 0;
     float sinceGround_ = 99, sinceRun_ = 99;
     bool inAir_ = false;
