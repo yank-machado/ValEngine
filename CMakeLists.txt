@@ -64,6 +64,7 @@ add_library(val_rules STATIC
   src/game/ui/crosshair.cpp
   src/game/weapons/penetration.cpp
   src/game/weapons/recoil.cpp
+  src/game/weapons/trigger.cpp
   src/game/weapons/weapon_stats.cpp)
 target_include_directories(val_rules PUBLIC src PRIVATE "${CMAKE_BINARY_DIR}/generated")
 target_link_libraries(val_rules PUBLIC user32)
@@ -190,7 +191,7 @@ target_compile_definitions(launcher PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN
 
 enable_testing()
 set(STATS_FILE "${CMAKE_SOURCE_DIR}/tests/weapon_stats.txt")
-foreach(name abilities chat movement recoil bots crosshair rhythm light attack_drill defense_drill horde_drill drill_code spike narration training walls ways openings scene)
+foreach(name abilities chat movement recoil trigger bots crosshair rhythm light attack_drill defense_drill horde_drill drill_code spike narration training walls ways openings scene)
   add_executable(${name}_tests tests/${name}_tests.cpp)
   target_link_libraries(${name}_tests PRIVATE val_rules)
   target_compile_definitions(${name}_tests PRIVATE STATS_FILE="${STATS_FILE}")

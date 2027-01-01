@@ -135,6 +135,8 @@ void App::use(const std::string& n, const std::string& color, bool take) {
 void App::startWeapons() {
     hasWeapons = !options.map.empty() && weapon.init(renderer, weaponError);
     if (!hasWeapons) return;
+    // the tests need the same bullets every time
+    if (!test.on) weapon.seed(std::random_device{}());
     if (!test.on) readSavedLoadout();
     else if (findWeapon(test.weapon))
         wantedWeapon = test.weapon;

@@ -95,7 +95,7 @@ int Weapon::receive(Sound& sound, std::string& error, bool waitFor) {
             aim_ = view_ = 0;
             way_ = {};
             wanted_ = 0;
-            remaining_ = 0;
+            trigger_.stopBurst();
         } else {
             zero();
             if (const auto m = ammo_.find(item_->name); m != ammo_.end()) {
@@ -192,7 +192,7 @@ void Weapon::store(Sound& sound) {
     aim_ = view_ = 0;
     way_ = {};
     wanted_ = 0;
-    remaining_ = 0;
+    trigger_.letGo();
     opens_ = false;
     tShot_ = tArmShot_ = 99;
     recoil_.reset(++seed_);
@@ -218,8 +218,8 @@ void Weapon::zero() {
     marks_.clear();
     nextMark_ = 0;
     tShot_ = tArmShot_ = 99;
-    wait_ = request_ = altRequest_ = closes_ = hot_ = 0;
-    remaining_ = 0;
+    trigger_.zero();
+    closes_ = 0;
     aim_ = view_ = 0;
     way_ = {};
     level_ = wanted_ = 0;

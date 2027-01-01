@@ -189,14 +189,14 @@ void SightWay::step(const WeaponStats& n, float dt, bool toEye) {
 }
 
 const std::vector<WeaponInfo>& catalog() {
-    static const std::vector<WeaponInfo> l = { {"Classic", "Sidearms", 0, false, false, 0, 1, .225f}, {"Shorty", "Sidearms", 300, false, false},
-        {"Frenzy", "Sidearms", 450, false, false}, {"Ghost", "Sidearms", 500, false, false}, {"Bandit", "Sidearms", 600, false, false},
-        {"Sheriff", "Sidearms", 800, false, false}, {"Stinger", "SMGs", 1100, false, false}, {"Spectre", "SMGs", 1600, false, false},
-        {"Bucky", "Shotguns", 850, false, false}, {"Judge", "Shotguns", 1850, false, false}, {"Bulldog", "Rifles", 2050, false, false},
-        {"Guardian", "Rifles", 2250, false, false}, {"Phantom", "Rifles", 2900, false, false}, {"Vandal", "Rifles", 2900, false, false},
-        {"Warden", "Rifles", 2900, false, false, .6f, .75f}, {"Marshal", "Sniper Rifles", 950, true, false, .5f, .75f},
-        {"Outlaw", "Sniper Rifles", 2400, false, false, .5f, .75f}, {"Operator", "Sniper Rifles", 4700, true, false, .85f, .85f},
-        {"Ares", "Machine Guns", 1600, false, false}, {"Odin", "Machine Guns", 3200, false, true}};
+    static const std::vector<WeaponInfo> l = { {"Classic", "Sidearms", 0, false, false, .12f, 0, 1, .225f}, {"Shorty", "Sidearms", 300, false, false, .125f},
+        {"Frenzy", "Sidearms", 450, false, false, .015f}, {"Ghost", "Sidearms", 500, false, false}, {"Bandit", "Sidearms", 600, false, false, .125f},
+        {"Sheriff", "Sidearms", 800, false, false, .125f}, {"Stinger", "SMGs", 1100, false, false, .14f}, {"Spectre", "SMGs", 1600, false, false, .015f},
+        {"Bucky", "Shotguns", 850, false, false, .125f}, {"Judge", "Shotguns", 1850, false, false}, {"Bulldog", "Rifles", 2050, false, false, .15f},
+        {"Guardian", "Rifles", 2250, false, false, .1175f}, {"Phantom", "Rifles", 2900, false, false, .015f}, {"Vandal", "Rifles", 2900, false, false, .015f},
+        {"Warden", "Rifles", 2900, false, false, .015f, .6f, .75f}, {"Marshal", "Sniper Rifles", 950, true, false, .12f, .5f, .75f},
+        {"Outlaw", "Sniper Rifles", 2400, false, false, .125f, .5f, .75f}, {"Operator", "Sniper Rifles", 4700, true, false, .12f, .85f, .85f},
+        {"Ares", "Machine Guns", 1600, false, false, .015f}, {"Odin", "Machine Guns", 3200, false, true, .015f}};
     return l;
 }
 

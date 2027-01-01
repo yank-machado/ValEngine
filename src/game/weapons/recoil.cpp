@@ -183,7 +183,7 @@ float Recoil::sightKick() const {
     return shown().sight * k + (rises ? sightFrom_ * (1 - k) : 0);
 }
 
-std::vector<Deviation> Recoil::fire(const ShotState& e, bool alt, float lag) {
+std::vector<Deviation> Recoil::fire(const ShotState& e, bool alt, float lag, float rate) {
     std::uniform_real_distribution<float> u(0, 1);
     const Deviation previousCam = rawCamera(), previousWeapon = rawWeapon();
     sightFrom_ = sightKick();
@@ -224,7 +224,7 @@ std::vector<Deviation> Recoil::fire(const ShotState& e, bool alt, float lag) {
         between(active_, m.from[3], curveValue(s.lateral, m.n), curveValue(s.lateral, 0))};
     m.n = n0 + 1 + m.bank;
     m.sinceShot = lag;
-    m.interval = 1 / std::max(.05f, active_ == 2 && n_->alt.exists ? n_->alt.fireRate
+    m.interval = 1 / std::max(.05f, rate > 0 ? rate : active_ == 2 && n_->alt.exists ? n_->alt.fireRate
         : n_->shot.fireRate * (e.aiming ? n_->zoomFireRate : 1));
     shotAim_ = e.sight;
     leftScope_ = false;
