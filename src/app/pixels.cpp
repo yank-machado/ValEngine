@@ -11,7 +11,7 @@ namespace {
 
     ImU32 faded(const HudColor& c, float k) { return c.faded(k).packed(); }
 
-    struct Painter {
+    struct MapPen {
         ImDrawList* dl;
         ImVec2 screen;
         float unit, mv[16];
@@ -65,7 +65,7 @@ PixelsPlay::Told PixelsPlay::mark(const World& world, const Player& player, cons
 
 void PixelsPlay::draw(HudArt& art, const World& world, const Camera& view, float aspect, const Vec3& feet, bool opens, bool marked) {
     const ImVec2 screen = ImGui::GetIO().DisplaySize;
-    Painter p{art.list(), screen, screen.y / 1080, {}};
+    MapPen p{art.list(), screen, screen.y / 1080, {}};
     cameraMatrix(view, aspect, p.mv);
     const auto label = [&](ImVec2 at, const std::string& text, const HudColor& color, float k) {
         art.centered(HudArt::Medium, 10, {at.x / p.unit, at.y / p.unit}, text, color.faded(k), kShade.faded(k));
