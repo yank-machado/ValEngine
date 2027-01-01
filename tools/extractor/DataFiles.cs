@@ -16,7 +16,7 @@ static class DataFiles {
         new("Spike.spike", "spike", (p, file) => Done(() => new Weapon(p).Spike(file))),
         new("Impacts.fx", "impacts", (p, file) => Done(() => new Weapon(p).Impacts(file))),
         new("WeaponStats.txt", "table", Stats.Table),
-        new("Jett.abilities", null, (p, file) => Done(() => new Weapon(p).Abilities("Wushu", file))),
+        .. Weapon.AgentsWithAbilities.Select(a => new Single(a.File, null, (p, file) => Done(() => new Weapon(p).Abilities(a.Agent, file)))),
     ];
 
     public static readonly Folder[] Folders = [

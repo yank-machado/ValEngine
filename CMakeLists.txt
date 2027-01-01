@@ -17,6 +17,11 @@ file(READ data_versions.txt DATA_VERSIONS)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS data_versions.txt)
 configure_file(src/engine/core/data_versions_text.h.in generated/data_versions_text.h @ONLY)
 
+# The maps of the game too. The extractor has the same list.
+file(READ tools/extractor/maps.txt MAP_LIST)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS tools/extractor/maps.txt)
+configure_file(src/game/maps/map_list_text.h.in generated/map_list_text.h @ONLY)
+
 # Rules without video or sound: everything here is tested without opening a window.
 add_library(val_rules STATIC
   src/engine/assets/puddles.cpp
@@ -37,6 +42,7 @@ add_library(val_rules STATIC
   src/game/drills/instincts.cpp
   src/game/drills/spike_routes.cpp
   src/game/drills/walker.cpp
+  src/game/maps/map_list.cpp
   src/game/maps/map_parts.cpp
   src/game/maps/ways.cpp
   src/game/modes/narration.cpp

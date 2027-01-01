@@ -85,6 +85,7 @@ public:
 };
 
 std::unique_ptr<AbilityKit> kitOf(const std::string& agent);  // by the name of its file; null: none yet
+std::vector<std::string> agentsWithKit();
 
 // A piece of a curve of the game: two points with their slopes.
 float curvePiece(float t, float t0, float v0, float s0, float t1, float v1, float s1);

@@ -1,5 +1,6 @@
 // The first page of the main menu: a map and what is trained in it, side by side, and the modes that have a place of their own.
 #include "app/app.h"
+#include "game/maps/map_list.h"
 #include <algorithm>
 #include <cctype>
 
@@ -40,11 +41,7 @@ namespace {
 
 // The files of the game call most of the maps by another name.
 std::string mapTitle(const std::wstring& map) {
-    static constexpr std::pair<const wchar_t*, const char*> kNames[]{{L"Ascent", "ASCENT"}, {L"Bonsai", "SPLIT"}, {L"Triad", "HAVEN"}, {L"Duality", "BIND"},
-        {L"Port", "ICEBOX"}, {L"Foxtrot", "BREEZE"}, {L"Canyon", "FRACTURE"}, {L"Pitt", "PEARL"}, {L"Jam", "LOTUS"}, {L"Juliett", "SUNSET"},
-        {L"Infinity", "ABYSS"}, {L"Rook", "CORRODE"}, {L"Plummet", "SUMMIT"}};
-    for (const auto& [file, title] : kNames)
-        if (map == file) return title;
+    if (const MapInfo* m = findMap(textOf(map))) return upper(m->name);
     return upper(textOf(map));
 }
 

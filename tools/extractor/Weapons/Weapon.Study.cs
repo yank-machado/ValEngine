@@ -155,7 +155,7 @@ sealed partial class Weapon {
     }
 
     public void ShowBones(string file, bool withArms, params string[] whichOnes) {
-        var m = withArms ? Open("/Game/Characters/Wushu/S0/1P/Models/FP_Wushu_S0_Skelmesh")
+        var m = withArms ? Open(AgentArms)
             : Open(Environment.GetEnvironmentVariable("EXTRACTOR_MODEL")
                 ?? Stats.Package(Stats.Value(Stats.Inner(category, "WeaponMesh1P"), "SkeletalMesh"))!);
         var a = game.LoadPackage(file).GetExports().OfType<UAnimSequence>().First();

@@ -44,7 +44,7 @@ sealed partial class Weapon {
 
     // Without skin: complete base weapon. With skin: only what it changes (model, magazine, materials, animations and sounds).
     public void ConvertAsset(string output, string? chroma = null, string? skin = null) {
-        var arms = Open("/Game/Characters/Wushu/S0/1P/Models/FP_Wushu_S0_Skelmesh");
+        var arms = Open(AgentArms);
         string[] mWeapon = [], mMagazine = [], old = [];
         string[][] roll = [];
         var premio = false;

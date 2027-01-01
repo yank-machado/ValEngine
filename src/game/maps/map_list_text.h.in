@@ -1,0 +1,3 @@
+// Made by CMake from tools/extractor/maps.txt.
+#pragma once
+inline constexpr const char* kMapListText = R"maps(@MAP_LIST@)maps";

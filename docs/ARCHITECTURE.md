@@ -106,7 +106,8 @@ how a new version is found, downloaded and installed.
 - **Going to another mode:** `App::go`. `main.cpp` ends that `App` and starts another; `Program` has what both share (window, video, the
   drawings of the interface and the reading of all the skins).
 - **New map:** its `.map` in the data folder is enough for the main menu to show it, by the name and with the picture the game gives it
-  (`mapsIn`, in `main_menu.cpp`, and `Maps`, in `Hud.cs`). `Setup` reads it when it is missing.
+  (`mapsIn`, in `main_menu.cpp`). Its name, its parts and its picture are a line of `tools/extractor/maps.txt`, which both programs are built
+  with (`findMap`, in `src/game/maps/map_list.h`, and `MapList`). `Setup` only reads Ascent, and `WriteSites` only has its bomb sites.
 - **Setting:** a field in `Settings`, a line in `fields()` and a row in its page, in `menu/settings_tabs.cpp`.
 
 ## Data

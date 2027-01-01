@@ -86,7 +86,7 @@ sealed partial class Weapon {
         foreach (var n in frames.SelectMany(x => x)) w.Write(n);
         Log.Step("Defuser read", $"screen with {frames.Length} steps");
 
-        var arms = Open("/Game/Characters/Wushu/S0/1P/Models/FP_Wushu_S0_Skelmesh");
+        var arms = Open(AgentArms);
         w.Write(arms.Bones.Length);
         for (var i = 0; i < arms.Bones.Length; i++) {
             Text(w, arms.Bones[i]);

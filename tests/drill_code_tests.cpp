@@ -1,4 +1,5 @@
 #include "game/drills/drill_code.h"
+#include "game/maps/map_list.h"
 #include <cmath>
 #include <cstdio>
 #include <fstream>
@@ -94,6 +95,10 @@ int main(int argc, char** argv) {
     using Names = std::vector<std::string>;
     verifies("the regions of each map", regionsOf("Ascent") == Names{"A", "B", "Mid"} && regionsOf("Triad") == Names{"A", "B", "C", "Mid"} && regionsOf("Jam") == Names{"A", "B", "C"}
         && regionsOf("Duality") == Names{"A", "B"} && regionsOf("Unknown") == Names{"A", "B", "C", "Mid"});
+    verifies("the list of maps", allMaps().size() == 13 && findMap("Triad") && findMap("Triad")->name == "Haven" && !findMap("Haven") && !findMap("Unknown"));
+    bool whole = true;
+    for (const MapInfo& m : allMaps()) whole = whole && m.regions.size() >= 2 && m.regions[0] == "A" && m.regions[1] == "B" && findMap(m.file) == &m;
+    verifies("   each one once, with its parts", whole);
     const auto file = std::filesystem::temp_directory_path() / "val_drill_code_test.drill";
     const auto read = [&](const std::string& head) {
         std::ofstream(file, std::ios::trunc) << "drill 1\n" << head << "\nstart 0 0 0 0\n";

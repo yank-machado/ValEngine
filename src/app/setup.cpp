@@ -23,7 +23,9 @@ Setup::Setup(const std::filesystem::path& data) : data_(data) {
     if (!pictures) add("Collection", commandOf(data, GameData::Icons));
     need("Bots", GameData::Bot);
     need("Spike", GameData::Spike);
-    need("Abilities", GameData::Abilities);
+    for (const std::string& agent : agentsWithKit())
+        if (const auto file = data / kitOf(agent)->file(); !hasVersion(file, AbilityView::kVersion))
+            add("Abilities", {infoOf(GameData::Abilities).command, agent, textOf(file)});
     // in groups, because each reader takes one weapon at a time
     struct Group {
         const char* name;
