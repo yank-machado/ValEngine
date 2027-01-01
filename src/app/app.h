@@ -7,7 +7,9 @@
 #include "app/game_data.h"
 #include "app/game_hud/game_hud.h"
 #include "app/map_parts.h"
+#include "app/menu/crosshair_tab.h"
 #include "app/menu/menu_kit.h"
+#include "app/menu/settings_tabs.h"
 #include "app/menu/showcase.h"
 #include "app/menu/skin_pictures.h"
 #include "app/options.h"
@@ -246,17 +248,6 @@ private:
     enum class CardPress { None, Play, Share };
     CardPress drillCard(ImVec2 at, ImVec2 size, const SavedDrill& drill);
 
-    // menu/settings_tabs.cpp and menu/crosshair_tab.cpp
-    void generalPage();
-    void controlsPage();
-    void videoPage();
-    void resolutionRow();
-    void audioPage();
-    void keyRow(Action action);
-    void crosshairPage();
-    void crosshairPreview(const Crosshair& profile);
-    void crosshairProfiles();
-
     // menu/collection.cpp: the only place where a skin is chosen
     void collectionPage();
     void collectionGrid();
@@ -479,6 +470,8 @@ private:
 
     // Menus
     MenuKit kit{gameHud.art};
+    SettingsTabs settingsTabs{kit, settings, renderer};
+    CrosshairTab crosshairTab{kit, settings};
     SkinPictures pictures;
     int page = MatchPage;
     std::array<int, kPages> subpage{};
@@ -501,7 +494,6 @@ private:
     std::string cuesSaid;  // measured by the test, as the next one
     float menuPeak = 0;
     std::string bought;  // being read from the game: the buy menu waits for it
-    std::string crosshairNotice;
 
     // Clock
     Limiter limiter;

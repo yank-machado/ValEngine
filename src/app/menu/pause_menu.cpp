@@ -23,11 +23,15 @@ void App::drawMenu() {
     struct Entry {
         const char* name;
         int page;
-        void (App::*draw)();
+        void (*draw)(App&);
     };
-    static constexpr Entry kEntries[]{{"MATCH", MatchPage, &App::matchPage}, {"COLLECTION", CollectionPage, &App::collectionPage},
-        {"GENERAL", GeneralPage, &App::generalPage}, {"CONTROLS", ControlsPage, &App::controlsPage}, {"CROSSHAIR", CrosshairPage, &App::crosshairPage},
-        {"VIDEO", VideoPage, &App::videoPage}, {"AUDIO", AudioPage, &App::audioPage}};
+    static constexpr Entry kEntries[]{{"MATCH", MatchPage, [](App& a) { a.level.isMenu ? a.playPage() : a.matchPage(); }},
+        {"COLLECTION", CollectionPage, [](App& a) { a.collectionPage(); }},
+        {"GENERAL", GeneralPage, [](App& a) { a.settingsTabs.general([&a] { a.banner.skull(a.settings.skull > 0); }); }},
+        {"CONTROLS", ControlsPage, [](App& a) { a.settingsTabs.controls(a.subpage[ControlsPage]); }},
+        {"CROSSHAIR", CrosshairPage, [](App& a) { a.crosshairTab.draw(a.subpage[CrosshairPage]); }},
+        {"VIDEO", VideoPage, [](App& a) { a.settingsTabs.video(); }},
+        {"AUDIO", AudioPage, [](App& a) { a.settingsTabs.audio(a.hasSound, a.soundError, [&a] { a.hitSound(Judgement::Perfect); }); }}};
     const bool playing = level.isMenu && page == MatchPage;
     kit.begin("menu", 0);  // the room is behind it; over a match, some of the match is still seen
     showcase.empty();
@@ -75,7 +79,7 @@ void App::drawMenu() {
     if (page != CollectionPage || (shelf.weapon.empty() && !shelf.agents)) showcase.leaveSkin();
     kit.body(seen.key(), false, leaves ? float((time - leftAt) / kLeaves) : 0, keepsSubtabs);
     if (leaves) ImGui::BeginDisabled();
-    (this->*(level.isMenu && page == MatchPage ? &App::playPage : kEntries[current].draw))();
+    kEntries[current].draw(*this);
     if (leaves) {
         ImGui::EndDisabled();
         page = wanted.page;
