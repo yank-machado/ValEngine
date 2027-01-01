@@ -40,6 +40,7 @@ struct Settings {
     float botsGun = 13;  // see BotGun; -1: each one with any of them
     float botsRank = 3;  // see kRanks
     float drillAmmo = 1;  // in drills: 0 the magazine never empties, 1 only the reserve, 2 as in a match
+    float hordeApproach = 0, hordeCount = 5, hordeShoot = 0;  // the horde: see Approach; enemies at the same time; 1: they shoot too
     float outline = 1, outlineColor = 0;  // see BotHighlight
     // only for the tests: bots that appear around the player on an open map; see BotsMode
     float botsEnabled = 0, botsCount = 3, botsMode = 0;

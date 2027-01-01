@@ -34,6 +34,9 @@ how a new version is found, downloaded and installed.
   (marks and panels); going in and out of a drill, without reading the map again, is `App::changeMatch`, in `drills_tab.cpp`.
   `regionsOf` says which regions a map has, and a new map goes there. `drill_code.cpp` writes a drill as the text that friends send each
   other: what is added to `DrillPlan` has to go there too, with a new `kVersion` that still reads the previous ones.
+- **Horde:** `HordeDrill` is the only drill without a `DrillPlan`. `WaysIn` walks the floor of the map backwards from the player, so every enemy
+  knows its next step, and which side it comes from (`gate`). A new way of coming is a value of `Approach`, its decisions in
+  `HordeDrill::decide` and its name in `hordePage`. `HordeDrill::open` finds the place where it starts from the main menu.
 - **Abilities:** `src/game/abilities/ability_kit.h` is what the application knows of the abilities of any agent, and `kitOf` gives
   the one of the agent in use (`jett.{h,cpp}`, with the numbers of the game; no video or sound). Before each step of the movement
   `push` puts its forces in the `Command`, and `step` runs after it. It says what happened by the names of its events, and

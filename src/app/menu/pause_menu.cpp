@@ -91,10 +91,10 @@ void App::drawMenu() {
     kit.end();
 }
 
-void App::go(const std::wstring& map, const std::filesystem::path& toPlay) {
+void App::go(const std::wstring& map, const std::filesystem::path& toPlay, bool horde) {
     if (editor) editor->save();
     if (map != L"Menu") say(HudArt::MapEntered);  // it goes on while the place opens
-    program.next = Program::Next{map, toPlay};
+    program.next = Program::Next{map, toPlay, horde};
     ui.quit = true;
 }
 
@@ -128,13 +128,14 @@ void App::matchPage() {
     std::vector<const char*> names;
     if (own) names.push_back(own);
     const bool hasOptions = takesDrills() && !editor;
-    if (hasOptions) names.insert(names.end(), {"DEFENSE", "OPTIONS"});
+    if (hasOptions) names.insert(names.end(), {"DEFENSE", "HORDE", "OPTIONS"});
     names.push_back("SKIN TEST");
     int& sub = subpage[MatchPage];
     sub = std::clamp(sub, 0, int(names.size()) - 1);
     kit.subtabs(names, sub);
     if (sub == int(names.size()) - 1) return skinTestRows();
-    if (sub == 2) {
+    if (hasOptions && sub == kHordeTab) return hordePage();
+    if (hasOptions && sub == kHordeTab + 1) {
         kit.beginList("options", MenuKit::kUnderSubtabs);
         kit.section("DRILLS");
         drillRows();

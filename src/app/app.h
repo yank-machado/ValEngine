@@ -27,6 +27,7 @@
 #include "game/audio/surface_sounds.h"
 #include "game/bots/bot_renderer.h"
 #include "game/drills/drill.h"
+#include "game/drills/horde_drill.h"
 #include "game/modes/scoreboard.h"
 #include "game/maps/level.h"
 #include "game/maps/ways.h"
@@ -227,6 +228,7 @@ private:
 
     // menu/pause_menu.cpp: the menu over the match, which is also the main menu
     enum Page { MatchPage, CollectionPage, GeneralPage, ControlsPage, CrosshairPage, VideoPage, AudioPage, kPages };
+    static constexpr int kHordeTab = 2;  // of MatchPage, in a map: after attack and defense, and before the options
     void drawMenu();
     void say(MenuKit::Cue cue);
     void menuSounds();  // once per frame: the volume, and what opens and closes
@@ -236,7 +238,7 @@ private:
     void rangeRows();
     void skinTestRows();
     void restartMatch();
-    void go(const std::wstring& map, const std::filesystem::path& drill = {});  // closes this place and opens another
+    void go(const std::wstring& map, const std::filesystem::path& drill = {}, bool horde = false);  // closes this place and opens another
 
     // menu/main_menu.cpp
     void playPage();
@@ -260,13 +262,16 @@ private:
     // drills/drills_tab.cpp: the drills made in the editor
     bool takesDrills() const;
     std::filesystem::path drillsFolder() const;
-    void changeMatch(const DrillPlan* plan);
+    void changeMatch(const std::optional<DrillPlace>& place, const std::string& title = {});  // empty: the map as it was
     void playDrill(const std::filesystem::path& file);
     void editDrill(const std::filesystem::path& file);
     void newDrill(bool defense);
     void leaveDrill();
     void drillKeys();
     void editorFrame();
+    void playHorde(bool here);  // here: where the player is; if not, in the most open place of the map
+    HordeDrill* horde() const { return dynamic_cast<HordeDrill*>(drill.get()); }  // null: another drill, or none
+    void hordePage();
     void drillRows();  // what whoever plays chooses, in any drill
     void drillsPage();
     void planRows();

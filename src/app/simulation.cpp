@@ -114,6 +114,11 @@ Command App::testCommand() {
 void App::simulate() {
     Command c = hands ? handsCommand() : testCommand();
     bots.rules = mode->botRules(settings, alive);
+    if (HordeDrill* h = horde()) {
+        h->approach = Approach(int(settings.hordeApproach));
+        h->atOnce = int(settings.hordeCount);
+        h->shoots = bots.rules.shootBack;
+    }
     if (test.on) rhythm ? testRhythm() : testHunt();
     c.yaw = yaw;
     if (drill) c = drill->steer(c);

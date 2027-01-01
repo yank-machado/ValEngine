@@ -8,20 +8,20 @@ namespace {
     constexpr float kFloor = 70, kClimbs = 60, kDrops = 450, kChest = 100, kHead = 150;  // cm; kFloor: closer than this in height, it is the same
     float away(const Vec3& a, const Vec3& b) { return std::sqrt(dot(a - b, a - b)); }
     bool stands(const World& world, const Vec3& feet) { return world.deeper(feet + Vec3{0, 0, 46}, 42, 150).background <= 1; }
+}
 
-    bool straight(const World& world, const Vec3& a, const Vec3& b) {
-        constexpr float kStep = 35;
-        const float far = std::hypot(a.x - b.x, a.y - b.y);
-        float z = a.z;
-        for (float d = kStep; d < far; d += kStep) {
-            const Vec3 p = a + (b - a) * (d / far);
-            const RayHit c = world.raycast({p.x, p.y, z + 40}, {p.x, p.y, z - 40}, true);
-            if (!c.found || c.n.z < .7f) return false;
-            z += 40 - 80 * c.t;
-            if (!stands(world, {p.x, p.y, z})) return false;
-        }
-        return std::fabs(z - b.z) < 40;
+bool Ways::straight(const World& world, const Vec3& a, const Vec3& b) {
+    constexpr float kStep = 35;
+    const float far = std::hypot(a.x - b.x, a.y - b.y);
+    float z = a.z;
+    for (float d = kStep; d < far; d += kStep) {
+        const Vec3 p = a + (b - a) * (d / far);
+        const RayHit c = world.raycast({p.x, p.y, z + 40}, {p.x, p.y, z - 40}, true);
+        if (!c.found || c.n.z < .7f) return false;
+        z += 40 - 80 * c.t;
+        if (!stands(world, {p.x, p.y, z})) return false;
     }
+    return std::fabs(z - b.z) < 40;
 }
 
 int Ways::known(int x, int y, float z) const {
