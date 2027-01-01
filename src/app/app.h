@@ -12,10 +12,12 @@
 #include "app/menu/settings_tabs.h"
 #include "app/menu/showcase.h"
 #include "app/menu/skin_pictures.h"
+#include "app/menu/training_page.h"
 #include "app/options.h"
 #include "app/program.h"
 #include "app/rhythm/hit_sounds.h"
 #include "app/rhythm/rhythm_stage.h"
+#include "app/training_log_play.h"
 #include "app/window.h"
 #include "engine/audio/sound.h"
 #include "engine/render/glass.h"
@@ -29,6 +31,7 @@
 #include "game/drills/drill.h"
 #include "game/drills/horde_drill.h"
 #include "game/modes/scoreboard.h"
+#include "game/modes/training.h"
 #include "game/maps/level.h"
 #include "game/maps/ways.h"
 #include "game/modes/game_mode.h"
@@ -146,6 +149,42 @@ private:
     void knifeSwing(const KnifeSwing& swing, int which);
     void feedKill(const Hit& hit, const std::string& weaponName, bool wall);
 
+    // training_play.cpp: what is kept of each session, to see the progress
+    void startTraining();
+    void beginTraining();  // the numbers of the scoreboard are at zero, or the difficulty changed
+    void keepTraining();  // what was done so far
+    void watchTraining();  // once per frame, before the shots
+    void watchTargets();
+    std::string trainingPlace() const;  // empty: nothing here is training
+    std::string trainingLevel() const;
+    void trainingPage();
+
+    // training_log_play.cpp: the detailed log, and the last shots explained on the screen
+    std::string logPlace() const;  // empty: nothing is written
+    void beginLog(const std::string& when);
+    void endLog();
+    void forgetTargets();
+    void hideTarget(LoggedTarget& target, bool isAlive);
+    LoggedTarget& targetOf(size_t who);  // who: place in Bots::list
+    AimOffset offsetOf(size_t who) const;
+    AimOffset nearestSeen() const;
+    bool tellsShots() const;
+    bool logLooks() const;
+    void logTarget(size_t who, bool isAlive, bool inView);
+    std::array<std::pair<const char*, const std::string*>, 9> failures() const;  // the error of each part; empty: none
+    void logError(const char* of, const std::string& text, const Vec3* at = nullptr, int surface = -1);
+    void logErrors();
+    void logFrame();
+    void logMark();
+    void struck(const Hit& hit);
+    ShotStory askShot(bool fights) const;  // before the damage is done. fights: there is someone to hit
+    void tellShot(const ShotStory& story, const std::vector<LoggedHit>& hits);
+    void logKnife(const Hit& hit);
+    void logEnemyShot(const BotShot& shot);
+    void logDeath(const BotShot& shot);
+    void hudShots();
+    void trainingRows();
+
     // simulation.cpp: keys, movement and weapon
     void readKeys();
     void captureKey();
@@ -227,7 +266,7 @@ private:
     void buy(const std::string& weaponName);
 
     // menu/pause_menu.cpp: the menu over the match, which is also the main menu
-    enum Page { MatchPage, CollectionPage, GeneralPage, ControlsPage, CrosshairPage, VideoPage, AudioPage, kPages };
+    enum Page { MatchPage, CollectionPage, GeneralPage, ControlsPage, CrosshairPage, VideoPage, AudioPage, TrainingTab, kPages };
     static constexpr int kHordeTab = 2;  // of MatchPage, in a map: after attack and defense, and before the options
     void drawMenu();
     void say(MenuKit::Cue cue);
@@ -441,6 +480,10 @@ private:
     const std::filesystem::path handsFolder;
     void pollAgents();
     Scoreboard scoreboard;
+    ReactionClock reactions;
+    Training training;
+    TrainingRecord record;
+    double inputAt = 0;  // when the keys of this frame were read
     std::vector<Agent> agents;
     std::string agentInUse = "Wushu", agentLoading;  // Wushu: the name Jett has in the files
     std::future<std::shared_ptr<const Hands>> handsLoad;
@@ -473,6 +516,7 @@ private:
     SettingsTabs settingsTabs{kit, settings, renderer};
     CrosshairTab crosshairTab{kit, settings};
     SkinPictures pictures;
+    TrainingPage trainingCharts{kit};
     int page = MatchPage;
     std::array<int, kPages> subpage{};
     struct Shelf {

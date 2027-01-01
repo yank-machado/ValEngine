@@ -195,12 +195,14 @@ std::vector<Deviation> Recoil::fire(const ShotState& e, bool alt, float lag) {
     const float n0 = index(active_);
     // Side switch: after the protected bullets, the chance adds up on each shot until it happens. A switch only starts when the
     // previous one has ended.
+    bool swapped = false;
     if (m.sinceSwap >= s.swapTime) {
         if (u(rng_) < m.chance) {
             m.sideOf = m.side;
             m.side = -m.side;
             m.sinceSwap = 0;
             m.chance = 0;
+            swapped = true;
         } else if (n0 >= s.bulletSwap)
             m.chance += s.swapChance * s.stateSwap[i];
     }
@@ -212,6 +214,7 @@ std::vector<Deviation> Recoil::fire(const ShotState& e, bool alt, float lag) {
         d.vertical += r * std::sin(a);
         d.lateral += r * std::cos(a);
     }
+    roll_ = {base, errors(e, alt), n0, swapped, alt, bullets};
     // Firing again before the full return costs a little more per bullet, and that tally accumulates until the weapon rests.
     if (const float p = recovery(active_); m.sinceShot >= s.fixedReturn) m.bank = 0;
     else if (p > 0) m.bank += p * p / s.tap;

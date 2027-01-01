@@ -86,6 +86,9 @@ public:
     bool hasScope() const { return item_ && lens(); }  // on the others the crosshair stays, as in the game
     float speed() const { return item_ ? num().speed * (1 + (num().zoomSpeed - 1) * (aim_ > 0)) : .8f; }
     Deviation camera() const { return recoil_.camera(); }
+    const Recoil::Roll& lastRoll() const { return recoil_.lastRoll(); }  // of the last shot, and how the player was in it
+    const ShotState& lastState() const { return state_; }
+    float stillError() const { return item_ ? recoil_.stillError(state_) : 0; }
 
     // Error in degrees for the crosshair. minimum: first shot standing still; sinceShot in seconds.
     struct AimError { float shot = 0, movement = 0, minimum = 0, sinceShot = 99, fireRate = 10; };

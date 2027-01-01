@@ -57,6 +57,20 @@ int main() {
     verifies("walking slowly", r.error(walks), 3.25f, 3.25f);
     verifies("running", r.error(runs), 6.25f, 6.25f);
     verifies("no ar", r.error(ar), 10.25f, 10.25f);
+    {
+        // what is told of a shot is what left the barrel
+        Recoil a = r;
+        float worst = 0, apart = 0;
+        for (int i = 0; i < 20; i++) {
+            const auto bullets = a.fire(still);
+            const Recoil::Roll& told = a.lastRoll();
+            apart += std::fabs(told.bullets[0].vertical - bullets[0].vertical) + std::fabs(told.bullets[0].lateral - bullets[0].lateral);
+            worst = std::max(worst, std::hypot(bullets[0].vertical - told.base.vertical, bullets[0].lateral - told.base.lateral) / told.cone[2]);
+            waitFor(a, .1f, still, 200);
+        }
+        verifies("bullets told as they were", apart, 0, 0);
+        verifies("roll, as a part of the cone", worst, .3f, 1.0001f);
+    }
     waitFor(r, .5f, runs, 200);
     int q = 0;
     while (r.error(still) > .3f && q < 2000) {

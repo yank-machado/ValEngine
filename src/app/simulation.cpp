@@ -194,7 +194,9 @@ void App::leaveFallZones() {
         fell |= p.x > q.min.x && p.x < q.max.x && p.y > q.min.y && p.y < q.max.y && p.z < q.max.z
             && p.z + player.height > q.min.z;
     }
-    if (fell || p.z < bottom) backToStart();
+    if (!fell && p.z >= bottom) return;
+    logError("fall", "The player fell out of the map", &p);
+    backToStart();
 }
 
 void App::placeCamera() {
@@ -268,6 +270,7 @@ void App::updateWeapons() {
         suffer(camera.eye);
         if (stood && bots.fallen) placeCamera();  // in this same image the eyes are already out of the head
     }
+    watchTraining();
     if (!fire) triggerReleased = true;
     const WeaponButtons buttons = test.on && test.keys.empty() ? testButtons(fire) : handsButtons(fire);
     const auto state = [&](float weaponSpeed) {

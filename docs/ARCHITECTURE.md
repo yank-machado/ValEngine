@@ -83,6 +83,13 @@ how a new version is found, downloaded and installed.
   the screen and the scoreboard (Tab); `HudArt` holds the images, sizes and curves of
   `Game.hud`, which `Hud.cs` reads from the widgets of the game. `App` only tells it what happened. Each mode fills the
   scores, the clock and the columns in `hudTop` and `hudBoard` (`hud.cpp`).
+- **Progress of the training:** `src/game/modes/training.{h,cpp}` has the rules: `ReactionClock` measures how long the player takes to hit who shows up,
+  and `Training` keeps the sessions in `training.txt`, next to `data` (a line for each). `src/app/training_play.cpp` says what is seen on the screen and when a session
+  begins, and `menu/training_page.cpp` draws the page. Every mode with bots is kept by itself, under the name `App::trainingPlace` gives it. A new measure is a
+  field of `TrainingSession`, at the end of its line, and a line in `kMeasures`.
+- **Detailed log of the training:** [what it has](TRAINING_LOG.md). `TrainingLog` (`src/game/modes/training_log.h`) writes the lines and `src/app/training_log_play.cpp`
+  says what goes in them. `Recoil::lastRoll` keeps how each shot was decided, and `App::askShot` asks where it would go without the spread and without the recoil, before the
+  damage is done and without touching any dice. A new kind of line is a `LogLine` from anywhere in `App`, and its row in that document.
 - **Something to tell the player:** `chat.say(channel, text, time)`, from anywhere in `App`, in any mode. `GameChat` (`src/app/chat.h`) has
   the words, and tells each thing once; `ChatLog` has the rules and the file (`data/chat.log`), `chat_hud.cpp` the look of the chat of the
   game, and `src/app/chat_play.cpp` what is told everywhere: readings, errors, rounds, and stops of the image. A background

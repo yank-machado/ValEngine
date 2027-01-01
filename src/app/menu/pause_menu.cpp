@@ -31,7 +31,8 @@ void App::drawMenu() {
         {"CONTROLS", ControlsPage, [](App& a) { a.settingsTabs.controls(a.subpage[ControlsPage]); }},
         {"CROSSHAIR", CrosshairPage, [](App& a) { a.crosshairTab.draw(a.subpage[CrosshairPage]); }},
         {"VIDEO", VideoPage, [](App& a) { a.settingsTabs.video(); }},
-        {"AUDIO", AudioPage, [](App& a) { a.settingsTabs.audio(a.hasSound, a.soundError, [&a] { a.hitSound(Judgement::Perfect); }); }}};
+        {"AUDIO", AudioPage, [](App& a) { a.settingsTabs.audio(a.hasSound, a.soundError, [&a] { a.hitSound(Judgement::Perfect); }); }},
+        {"PROGRESS", TrainingTab, [](App& a) { a.trainingPage(); }}};
     const bool playing = level.isMenu && page == MatchPage;
     kit.begin("menu", 0);  // the room is behind it; over a match, some of the match is still seen
     showcase.empty();
@@ -55,7 +56,7 @@ void App::drawMenu() {
     };
     // apart from the page: it stays where it is when the page changes
     if (!playing && !inside
-        && kit.bottom(level.isMenu ? "BACK TO PLAY" : page == MatchPage ? "RESUME" : page == CollectionPage ? "CLOSE COLLECTION" : "CLOSE SETTINGS", 0, MenuKit::Look::Main)) closes();
+        && kit.bottom(level.isMenu ? "BACK TO PLAY" : page == MatchPage ? "RESUME" : page == CollectionPage ? "CLOSE COLLECTION" : page == TrainingTab ? "CLOSE PROGRESS" : "CLOSE SETTINGS", 0, MenuKit::Look::Main)) closes();
 
     // what was seen goes away before what was chosen comes
     constexpr double kLeaves = .07;
@@ -139,6 +140,7 @@ void App::matchPage() {
         kit.beginList("options", MenuKit::kUnderSubtabs);
         kit.section("DRILLS");
         drillRows();
+        trainingRows();
         return kit.endList();
     }
     if (rhythm) {
@@ -148,6 +150,7 @@ void App::matchPage() {
     if (takesDrills()) return drillsPage();
     kit.beginList("match", MenuKit::kUnderSubtabs);
     rangeRows();
+    trainingRows();
     kit.endList();
 }
 

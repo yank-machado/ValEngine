@@ -21,7 +21,7 @@ powershell -ExecutionPolicy Bypass -File tools/dev.ps1 publish
 
 The played copy may live in a folder of its own, with only what the game needs: `local/play-folder.txt` has its path in the first line.
 Then the left column is in that folder, `dev.ps1` publishes there, with that `ValEngine.exe`, the key and the mappings, and the one of
-the project opens that one. Without the file, everything is in the project. What the person makes (settings, drills, beatmaps, skins in
+the project opens that one. Without the file, everything is in the project. What the person makes (settings, drills, beatmaps, training sessions, skins in
 use) only exists there: never delete it. Copies between the two take almost no space, and deleting on one side leaves the other as it is.
 
 - `dev.ps1 data` creates `build/data`, or brings what is new from `data`. It takes almost no space. **Extract to `build/data`, never
@@ -77,7 +77,8 @@ folder. It is `ValEngine.exe --test <folder> <fps> <menu> [map]` underneath. The
 | `VAL_FX_LOG`, `VAL_FX_HIDE` | study: writes to that file which particles are drawn; does not draw the particles whose name (`action|effect|emitter#number|`) contains that text, or draws only those with a `!` before it |
 | `VAL_TRACE` | pose of every frame in `trace.txt` |
 
-`chat.txt`, in the folder of the results, has what the chat said.
+`chat.txt`, in the folder of the results, has what the chat said. `training.txt` has the training session, and what was
+already in it shows in the Progress page (`VAL_TAB=7`).
 
 ## Study commands
 

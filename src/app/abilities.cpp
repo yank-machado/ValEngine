@@ -96,6 +96,7 @@ void App::stepAbilities(const Command& c) {
 // The knives that left in the last steps, and what is seen and heard of everything.
 void App::playAbilities() {
     if (!usesAbilities()) return;
+    for (const AbilityEvent& e : abilities->events) record.log.add(LogLine("ability").text("name", e.name), time);
     for (const AbilityEvent& e : abilities->events)
         if ((e.name == "updraft" || e.name.starts_with("dash.f") || e.name.starts_with("dash.l") || e.name == "dash.right" || e.name == "dash.reverse")
             && bots.pilot && botsActive())
@@ -123,6 +124,7 @@ void App::throwKnives(const AbilityShot& s) {
         const Hit hit = botsActive() && !(drill && drill->wait() > 0)
             ? bots.shoot(b.from, dir, b.path.until, damage, drawAlpha, &b.path, s.count > 1) : Hit{};
         scoreboard.shot(hit, std::exchange(isNew, false));
+        if (hit.found) struck(hit);
         const float reach = hit.found ? hit.dist : b.path.until;
         abilityView.flies(s.first + k + 1, b.from + dir * reach, !hit.found && wall.found);
         if (hit.found) {
