@@ -106,7 +106,7 @@ void App::hudGame() {
     if (weaponInHand() && alive && !mode->endlessMagazine(settings))
         gameHud.drawAmmo(weapon.name(), weapon.bullets, weapon.num().magazine, weapon.reserve, weapon.reloading());
     if (alive) hudAbilities();
-    if (alive && abilityInHand() && abilities->ammo >= 0) gameHud.drawAmmo("Jett:X", abilities->ammo, abilities->magazine, -1, false);
+    if (alive && abilityInHand() && abilities->ammo >= 0) gameHud.drawAmmo(abilities->killer(abilities->counts), abilities->ammo, abilities->magazine, -1, false);
     std::array<GameHud::Item, 3> items;
     const auto capitals = [](std::string t) {
         for (char& c : t) c = char(std::toupper(static_cast<unsigned char>(c)));

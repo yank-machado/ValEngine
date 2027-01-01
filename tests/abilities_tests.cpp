@@ -443,7 +443,38 @@ static void lookAhead() {
     verifies("two halves of a step are a step", std::fabs(half.pos.x - m.p.pos.x), 0, .5f);
 }
 
+// What the application asks of any agent, without knowing which one it is.
+static void everyAgent() {
+    for (const std::string& agent : agentsWithKit()) {
+        const auto kit = kitOf(agent);
+        std::printf("%s\n", kit->name());
+        verifies("its file has its name", float(kit->file() == kit->name() + std::string(".abilities")), 1, 1);
+        verifies("it starts with the weapon", float(kit->takesHands() || kit->blocksWeapons()), 0, 0);
+        verifies("the ultimate costs something", float(kit->ultimate.most), 1, 20);
+        for (const AbilitySlot& s : kit->slots) verifies("no more charges than it can have", float(s.charges), 0, float(s.most));
+        kit->drop();
+        verifies("dead, nothing is in the hands", float(kit->takesHands() || kit->ammo >= 0), 0, 0);
+    }
+    Jett jett;
+    verifies("the icon of what killed", float(jett.killer(AbilityX) == "Jett:X"), 1, 1);
+    const auto loud = [](AbilityKey key) {
+        Match m{{kFloor}};
+        m.press(key);
+        m.run(1.1f);
+        m.press(key);
+        m.run(.1f);
+        std::string r;
+        for (const AbilityEvent& e : m.kit.events)
+            if (e.loud) r += e.name + ' ';
+        return r;
+    };
+    verifies("the bots hear the updraft", float(loud(AbilityQ) == "updraft "), 1, 1);
+    verifies("and the dash, not getting ready for it", float(loud(AbilityE) == "dash.forward "), 1, 1);
+    verifies("but not the smoke nor the knives", float(loud(AbilityC).empty() && loud(AbilityX).empty()), 1, 1);
+}
+
 int main() {
+    everyAgent();
     updraft();
     dash();
     smoke();

@@ -26,7 +26,16 @@ namespace {
     constexpr float kBankEvery = .05f, kBankStays = .8f, kBankMost = 45 * kRad;
     // Ability_Wushu_X_Dagger_Production
     constexpr float kFirstDraw = 1.02f, kShown = .55f, kDraw = .5f, kFastDraw = .15f, kThrowEvery = .167f, kBurstCommit = .45f, kBurstSpread = 3;
+    constexpr float kDaggerRange = 10000;
     constexpr int kPoints = 8;
+
+    // The same at any distance.
+    Damage daggerDamage() {
+        Damage d;
+        d.distance = {1, 0, 50, 0, 0};
+        d.regions = {1, 3, .85f};
+        return d;
+    }
 
     float toward(float from, float to, float most) { return std::clamp(to - from, -most, most); }
 
@@ -65,7 +74,7 @@ void Jett::fill() {
     smokes_ = 2;
     updrafts_ = dashes_ = 1;
     ultimate = {kPoints, kPoints};
-    recharge = {0, kKillsForDash};
+    recharge = {0, kKillsForDash, AbilityE};
 }
 
 void Jett::drop() {
@@ -133,7 +142,7 @@ void Jett::answer(const AbilityInput& in, const Player& p) {
         jumpZ_ = p.onGround ? 0 : std::max(0.f, p.pos.z + p.height / 2 - p.output);
         take(Updraft);
         rise_ = 0;
-        say("updraft");
+        shout("updraft");
         return;
     }
     if (blocksWeapons()) return;
@@ -289,7 +298,7 @@ void Jett::beginDash(const AbilityInput& in, const Player&) {
     else dash_ = {std::cos(c.yaw), std::sin(c.yaw), 0};
     const float ahead = dash_.x * std::cos(c.yaw) + dash_.y * std::sin(c.yaw), left = dash_.x * -std::sin(c.yaw) + dash_.y * std::cos(c.yaw);
     // diagonals go with the side they are closest to; halfway, forward and back win
-    say(std::fabs(ahead) >= std::fabs(left) - .001f ? ahead > 0 ? "dash.forward" : "dash.reverse" : left > 0 ? "dash.left" : "dash.right");
+    shout(std::fabs(ahead) >= std::fabs(left) - .001f ? ahead > 0 ? "dash.forward" : "dash.reverse" : left > 0 ? "dash.left" : "dash.right");
 }
 
 void Jett::knives(const AbilityInput& in, float dt) {
@@ -307,13 +316,13 @@ void Jett::knives(const AbilityInput& in, float dt) {
         return;
     }
     if (in.burst) {
-        shots.push_back({daggers_, kBurstSpread, in.eye, in.look, kDaggers - daggers_});
+        shots.push_back({AbilityX, daggerDamage(), kDaggerRange, daggers_, kBurstSpread, in.eye, in.look, kDaggers - daggers_});
         say("knives.burst" + std::to_string(daggers_), daggers_);
         daggers_ = 0;
         wait_ = kBurstCommit;
         lastBurst_ = true;
     } else if (in.fire) {
-        shots.push_back({1, 0, in.eye, in.look, kDaggers - daggers_});
+        shots.push_back({AbilityX, daggerDamage(), kDaggerRange, 1, 0, in.eye, in.look, kDaggers - daggers_});
         say("knives.throw" + std::to_string(kDaggers - daggers_ + 1), kDaggers - daggers_ + 1);
         daggers_--;
         wait_ = kThrowEvery;
@@ -398,7 +407,7 @@ void Jett::show() {
     slots[AbilityQ] = {updrafts_, 1, updrafts_ > 0 || hands_ == Updraft, hands_ == Updraft};
     slots[AbilityE] = {dashes_, 1, dashes_ > 0 || wind_ != Still || hands_ == Dash, hands_ == Dash || wind_ != Still};
     slots[AbilityX] = {drawn_ ? 1 : 0, 1, drawn_ || ultimate.now >= ultimate.most, hands_ == Knives};
-    timer = wind_ == Primed ? Timer{kPrimed - tWind_, kPrimed} : Timer{};
+    timer = wind_ == Primed ? Timer{kPrimed - tWind_, kPrimed, "[ PRESS AGAIN TO DASH ]"} : Timer{};
     ultimate.active = drawn_;
     ammo = hands_ == Knives ? daggers_ : -1;
     magazine = kDaggers;

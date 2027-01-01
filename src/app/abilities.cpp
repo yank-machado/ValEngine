@@ -5,18 +5,6 @@
 #include <cmath>
 #include <utility>
 
-namespace {
-    constexpr float kDaggerRange = 10000;
-    // Ability_Wushu_X_Dagger_Production: the same at any distance
-    Damage daggerDamage() {
-        Damage d;
-        d.distance = {1, 0, 50, 0, 0};
-        d.regions = {1, 3, .85f};
-        return d;
-    }
-    constexpr const char* kDagger = "Jett:X";
-}
-
 // Not over the music, which has no ground to move on, nor with the editor or the main menu open.
 bool App::usesAbilities() const { return abilities && !rhythm && !editor && !level.isMenu; }
 
@@ -93,22 +81,19 @@ void App::stepAbilities(const Command& c) {
     (hand == 2 ? knife : weapon).unholster(wasQuick ? Weapon::Draw::Quick : Weapon::Draw::Normal);
 }
 
-// The knives that left in the last steps, and what is seen and heard of everything.
+// What was thrown in the last steps, and what is seen and heard of everything.
 void App::playAbilities() {
     if (!usesAbilities()) return;
     for (const AbilityEvent& e : abilities->events)
-        if ((e.name == "updraft" || e.name.starts_with("dash.f") || e.name.starts_with("dash.l") || e.name == "dash.right" || e.name == "dash.reverse")
-            && bots.pilot && botsActive())
-            bots.pilot->heard(player.pos);
+        if (e.loud && bots.pilot && botsActive()) bots.pilot->heard(player.pos);
     abilityView.update(*abilities, hasSound ? &sound : nullptr, {camera.eye, [this](const Vec3& from) { return sideOf(from, camera.eye); }, dt},
         drawAlpha);
     for (AbilityView::Line& l : std::exchange(abilityView.said, {}))
         if (narrates()) narrator.speak(sound, std::move(l.sound), l.priority, false, l.delay, l.patience);
-    for (const AbilityShot& s : std::exchange(abilities->shots, {})) throwKnives(s);
+    for (const AbilityShot& s : std::exchange(abilities->shots, {})) abilityShot(s);
 }
 
-void App::throwKnives(const AbilityShot& s) {
-    static const Damage damage = daggerDamage();
+void App::abilityShot(const AbilityShot& s) {
     const Vec3 x = s.dir, y = Vec3{-std::sin(yaw), std::cos(yaw), 0}, z = cross(x, y);
     std::vector<std::pair<Hit, bool>> dead;
     bool head = false, body = false, isNew = true;
@@ -117,11 +102,11 @@ void App::throwKnives(const AbilityShot& s) {
         const float turn = s.count > 1 && k > 0 ? 6.2831853f * float(k - 1) / float(s.count - 1) : 0, off = k > 0 ? s.spread * .0174532925f : 0;
         Vec3 dir = x + (y * std::cos(turn) + z * std::sin(turn)) * std::tan(off);
         dir = dir * (1 / std::sqrt(dot(dir, dir)));
-        const RayHit wall = level.world().raycast(camera.eye, camera.eye + dir * kDaggerRange);
+        const RayHit wall = level.world().raycast(camera.eye, camera.eye + dir * s.range);
         Bullet b{camera.eye, dir, {}};
-        b.path.until = wall.found ? wall.t * kDaggerRange : kDaggerRange;
+        b.path.until = wall.found ? wall.t * s.range : s.range;
         const Hit hit = botsActive() && !(drill && drill->wait() > 0)
-            ? bots.shoot(b.from, dir, b.path.until, damage, drawAlpha, &b.path, s.count > 1) : Hit{};
+            ? bots.shoot(b.from, dir, b.path.until, s.damage, drawAlpha, &b.path, s.count > 1) : Hit{};
         scoreboard.shot(hit, std::exchange(isNew, false));
         const float reach = hit.found ? hit.dist : b.path.until;
         abilityView.flies(s.first + k + 1, b.from + dir * reach, !hit.found && wall.found);
@@ -130,7 +115,7 @@ void App::throwKnives(const AbilityShot& s) {
             (hit.region == Head ? head : body) = true;
             if (hit.killed) dead.emplace_back(hit, false);
         } else if (wall.found) {
-            if (wall.part >= 0) parts.damage(wall.part, damage.at(b.path.until, 0));
+            if (wall.part >= 0) parts.damage(wall.part, s.damage.at(b.path.until, 0));
             impacts.swing(b.from + dir * b.path.until, dot(wall.n, dir) > 0 ? wall.n * -1 : wall.n, dir, 0, "");
             if (hasSound) surfaceSounds.knife(sound, "", wall.surface, b.path.until);
         }
@@ -143,7 +128,7 @@ void App::throwKnives(const AbilityShot& s) {
         abilityKill = true;
         celebrateKill(weapon, hit.region == Head);
         abilityKill = false;
-        feedKill(hit, kDagger, false);
+        feedKill(hit, abilities->killer(s.key), false);
         narrateKill(hit, false, int(dead.size() - 1 - i));
         abilities->killed(true);
     }
@@ -166,8 +151,10 @@ void App::hudAbilities() {
     h.points = a.ultimate.now;
     h.pointsMost = a.ultimate.most;
     // the kills only count while the ability is spent
-    h.kills = a.slots[AbilityE].ready ? -1 : a.recharge.now;
+    h.killsOf = a.recharge.key;
+    h.kills = a.slots[a.recharge.key].ready ? -1 : a.recharge.now;
     h.killsNeeded = a.recharge.needed;
     h.left = a.timer.whole > 0 ? a.timer.left / a.timer.whole : -1;
+    h.leftText = a.timer.text;
     gameHud.drawAbilities(h);
 }

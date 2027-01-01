@@ -3,6 +3,7 @@
 // file of the agent (tools/extractor/Weapons/Weapon.Abilities.cs).
 #pragma once
 #include "game/player/movement.h"
+#include "game/weapons/weapon_stats.h"
 #include <array>
 #include <memory>
 #include <string>
@@ -42,10 +43,13 @@ struct Thrown {
     float yawing = 0, pitching = 0;  // how much it has been turning; from 1 on it sounds the same
 };
 
-// Shots of an ability that hits as a bullet does.
+// Shots of an ability that hits as a bullet does. More than one: the first in the middle and the others in a ring around it.
 struct AbilityShot {
+    AbilityKey key = AbilityX;  // whose they are: who dies by them shows its icon
+    Damage damage;
+    float range = 0;
     int count = 1;
-    float spread = 0;  // degrees
+    float spread = 0;  // degrees, from the middle to the ring
     Vec3 from, dir;
     int first = 0;  // which of what is held left first: the hands may already have something else
 };
@@ -55,12 +59,15 @@ struct AbilityEvent {
     int id = 0;  // of the thing it is about
     Vec3 at;
     float strength = 1;  // of its sounds
+    bool loud = false;  // the bots hear where the player is
 };
 
 class AbilityKit {
 public:
     virtual ~AbilityKit() = default;
-    virtual const char* file() const = 0;  // of what is seen and heard of it
+    virtual const char* name() const = 0;  // the one the game shows
+    std::string file() const { return std::string(name()) + ".abilities"; }  // of what is seen and heard of it
+    std::string killer(AbilityKey key) const { return std::string(name()) + ':' + "CQEX"[key]; }  // its icon where the one of a weapon goes
     virtual void refill() = 0;  // another round: everything is back
     virtual void drop() = 0;    // the player died: what was in the hands is lost
     // Before a step of the movement: what the abilities do to it. It changes nothing, because the camera asks for it between two steps.
@@ -74,10 +81,11 @@ public:
     bool endless = false;  // nothing is spent. In a match it always is, and only the round and the kills give it back
     std::array<AbilitySlot, kAbilities> slots;
     struct Points { int now = 0, most = 0; bool active = false; } ultimate;
-    struct Kills { int now = 0, needed = 0; } recharge;  // of the ability that comes back with kills
-    struct Timer { float left = 0, whole = 0; } timer;  // of the bar over the abilities; whole 0: none
+    struct Kills { int now = 0, needed = 0; AbilityKey key = AbilityE; } recharge;  // of the ability that comes back with kills; needed 0: none
+    struct Timer { float left = 0, whole = 0; const char* text = ""; } timer;  // of the bar over the abilities; whole 0: none
     float turning = 0;  // from 0, looking straight ahead, to 1, turning: the air sounds different
-    int ammo = -1, magazine = 0;  // of what is in the hands; -1: nothing that is counted
+    AbilityKey counts = AbilityX;  // what is in the hands, while there is ammo
+    int ammo = -1, magazine = 0;  // of it; -1: nothing that is counted
     std::vector<SmokeCloud> clouds;
     std::vector<Thrown> thrown;
     std::vector<AbilityEvent> events;  // whoever reads them empties the list

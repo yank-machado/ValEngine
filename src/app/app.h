@@ -179,7 +179,7 @@ private:
     void pushAbilities(Command& c, float step) const;
     void stepAbilities(const Command& c);
     void playAbilities();
-    void throwKnives(const AbilityShot& shot);
+    void abilityShot(const AbilityShot& shot);
     void hudAbilities();
 
     // drawing.cpp

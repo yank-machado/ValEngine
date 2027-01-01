@@ -69,7 +69,7 @@ void GameHud::drawAbilities(const Abilities& a) {
                 art.image("prompt_base", {x - 30, kPromptTop + 90}, {60, 12});
             }
         }
-        if (k != 2 || a.kills < 0) continue;
+        if (int(k) != a.killsOf || a.kills < 0) continue;
         constexpr float kCircle = 12, kApart = 15.6f;
         for (int q = 0; q < a.killsNeeded; q++) {
             const float t = float(now_ - abilityKillAt_);
@@ -86,5 +86,5 @@ void GameHud::drawAbilities(const Abilities& a) {
     for (const float x : {at.x, at.x + kWide - 1}) art.rect({x, at.y}, {1, kHigh}, {});
     art.rect({at.x + kInside, at.y + kInside}, {kWide - 2 * kInside, kHigh - 2 * kInside}, {1, 1, 1, .2f});
     art.rect({at.x + kInside, at.y + kInside}, {(kWide - 2 * kInside) * a.left, kHigh - 2 * kInside}, kTime);
-    art.centered(HudArt::Regular, 8, {at.x + kWide / 2, at.y + kHigh + 10}, "[ PRESS AGAIN TO DASH ]", HudColor{1, 1, 1, .5f});
+    art.centered(HudArt::Regular, 8, {at.x + kWide / 2, at.y + kHigh + 10}, a.leftText, HudColor{1, 1, 1, .5f});
 }
