@@ -117,7 +117,7 @@ int main() {
             left += std::sqrt(dot(d, d));
         }
         wrong += at != ways->nearest(middle);
-        off = std::max(off, std::fabs(left - in.far(i)));
+        off = std::max(off, std::fabs(left - in.away(i)));
     }
     verifies("from everywhere the steps lead to the player", wrong, 0, 0);
     verifies("   and are as long as they say", off, 0, 1);

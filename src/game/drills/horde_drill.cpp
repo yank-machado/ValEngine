@@ -101,7 +101,7 @@ std::optional<HordeDrill::Start> HordeDrill::open(const World& world, const Ways
         in.find(int(i), kNearest + 600);
         std::bitset<12> sides;
         for (int p : in.all())
-            if (in.far(p) > kNearest) sides.set(size_t((sideOf(at, ways.at(in.gate(p))) / kTurn + .5f) * 11.99f));
+            if (in.away(p) > kNearest) sides.set(size_t((sideOf(at, ways.at(in.gate(p))) / kTurn + .5f) * 11.99f));
         const float worth = float(sides.count()) / 12 + room;
         if (!sides.any() || worth <= most) continue;
         most = worth;
@@ -197,15 +197,15 @@ std::optional<Vec3> HordeDrill::appear(size_t which, const std::vector<Bot>& lis
     if (holds() || ended_ || gap_ > 0 || living() >= atOnce || goal_ < 0) return {};
     const std::vector<int>& all = in_.all();
     // they are nearly in order of distance; on a small map the farthest half is all there is
-    const float least = std::min(kNearest, in_.far(all.back()) * .5f);
-    const size_t first = size_t(std::partition_point(all.begin(), all.end(), [&](int i) { return in_.far(i) < least; }) - all.begin());
+    const float least = std::min(kNearest, in_.away(all.back()) * .5f);
+    const size_t first = size_t(std::partition_point(all.begin(), all.end(), [&](int i) { return in_.away(i) < least; }) - all.begin());
     if (first >= all.size()) return {};
     int place = -1;
     float best = -1;
     for (int k = 0; k < kTries; k++) {
         const int i = all[first + rng_() % (all.size() - first)];
         const Vec3& at = ways_->at(i);
-        if (in_.far(i) < least || in_.far(i) > kFarthest || flat(at, player_) < std::min(kAway, least)) continue;
+        if (in_.away(i) < least || in_.away(i) > kFarthest || flat(at, player_) < std::min(kAway, least)) continue;
         if (std::any_of(list.begin(), list.end(), [&](const Bot& b) { return b.exists && flat(b.j.pos, at) < kRoom; })) continue;
         const bool seen = world_->sees(at + Vec3{0, 0, kEyes}, eye);
         if (seen && flat(at, player_) < kSeen) continue;
@@ -351,7 +351,7 @@ Command HordeDrill::drive(size_t which, const Bot& b, float dt) {
 
     // no closer than before: something is in the way
     const int after = in_.reaches(r->at) ? in_.next(r->at) : -1;
-    const float left = after < 0 ? flat(p, player_) : in_.far(after) + flat(p, ways_->at(after));
+    const float left = after < 0 ? flat(p, player_) : in_.away(after) + flat(p, ways_->at(after));
     r->rest = std::max(0.f, r->rest - dt);
     if (left < r->nearest - 3) r->nearest = left, r->stuck = 0;
     else r->stuck += dt;

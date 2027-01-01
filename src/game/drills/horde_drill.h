@@ -18,7 +18,7 @@ public:
     explicit WaysIn(const Ways& ways);
     void find(int to, float most);  // most: cm of walking
     bool reaches(int i) const { return i >= 0 && far_[size_t(i)] < kNone; }
-    float far(int i) const { return far_[size_t(i)]; }
+    float away(int i) const { return far_[size_t(i)]; }
     int next(int i) const { return next_[size_t(i)]; }  // -1: it is the end
     int gate(int i) const { return gate_[size_t(i)]; }
     const std::vector<int>& all() const { return all_; }  // every point with a way, nearly by distance
