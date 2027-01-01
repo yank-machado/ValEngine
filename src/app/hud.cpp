@@ -91,24 +91,20 @@ GameHud::Fighter App::fighter(int agent) const {
     return a ? GameHud::Fighter{nameOf(a->file), a->file} : GameHud::Fighter{"Bot", ""};
 }
 
-std::pair<float, float> App::lifeAndArmor() const {
-    // armor absorbs 66% of the damage until its 50 points run out
-    const float suffered = kFullLife - std::max(life, 0.f), absorbed = std::min(50.f, suffered * .66f);
-    return {100 - (suffered - absorbed), 50 - absorbed};
-}
+Vitals App::lifeAndArmor() const { return vitalsOf(life, mended); }
 
 // Where nobody is hurt, the life stays full.
 void App::hudGame() {
     const Vec3 eye = camera.eye;
     gameHud.drawDamage(eye, yaw);
-    gameHud.drawWeak(alive && lifeAndArmor().first < GameHud::kWeak);
+    gameHud.drawWeak(alive && lifeAndArmor().health < GameHud::kWeak);
     if (alive) gameHud.drawDanger(eye, yaw, 2 / .0174532925f * std::atan(std::tan(camera.fovH * .00872664626f) * 9 / 16 * renderer.aspect()));
     const auto [health, armor] = lifeAndArmor();
-    if (alive) gameHud.drawLife(health, armor, 50);
+    if (alive) gameHud.drawLife(health + (usesAbilities() ? abilities->extra : 0), armor, 50);
     if (weaponInHand() && alive && !mode->endlessMagazine(settings))
         gameHud.drawAmmo(weapon.name(), weapon.bullets, weapon.num().magazine, weapon.reserve, weapon.reloading());
     if (alive) hudAbilities();
-    if (alive && abilityInHand() && abilities->ammo >= 0) gameHud.drawAmmo("Jett:X", abilities->ammo, abilities->magazine, -1, false);
+    if (alive && abilityInHand() && abilities->ammo >= 0) gameHud.drawAmmo(abilities->killer(abilities->counts), abilities->ammo, abilities->magazine, -1, false);
     std::array<GameHud::Item, 3> items;
     const auto capitals = [](std::string t) {
         for (char& c : t) c = char(std::toupper(static_cast<unsigned char>(c)));
@@ -167,7 +163,7 @@ void App::hudHitboxes() {
 void App::hudTop() {
     GameHud::Top top;
     if (alive) top.mine.alive = {agentInUse};
-    top.life = lifeAndArmor().first / 100;
+    top.life = lifeAndArmor().health / 100;
     top.clock = matchTime;
     top.now = time;
     if (usesAbilities() && alive)

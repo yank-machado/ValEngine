@@ -162,7 +162,17 @@ sealed partial class Weapon {
         Log.Step("Clips read", $"{clips.Length} from {files.Length} files, {total} frames");
     }
 
-    UAnimSequence SequenceAt(string path) => game.LoadPackage(path).GetExports().OfType<UAnimSequence>().First();
+    // A montage of only one clip is the clip.
+    UAnimSequence SequenceAt(string path) {
+        var p = game.LoadPackage(path);
+        if (p.GetExports().OfType<UAnimSequence>().FirstOrDefault() is {} own) return own;
+        var slots = Montage(p)?.GetOrDefault<FStructFallback[]>("SlotAnimTracks", []) ?? [];
+        var parts = slots.SelectMany(s => s.GetOrDefault<FStructFallback>("AnimTrack")?.GetOrDefault<FStructFallback[]>("AnimSegments", []) ?? [])
+            .Select(s => s.GetOrDefault<FPackageIndex>("AnimReference")?.Load<UAnimSequence>()).OfType<UAnimSequence>().ToList();
+        if (parts.Count == 0) throw new InvalidDataException("no clip in " + path);
+        if (parts.Count > 1) Log.Step("Notice", $"{path} has {parts.Count} clips: {string.Join(", ", parts.Select(a => a.Name))}");
+        return parts[0];
+    }
 
     // The same animation on each model; all of them have the same bones.
     static int WriteClip(BinaryWriter w, UAnimSequence a, Model[] models) {

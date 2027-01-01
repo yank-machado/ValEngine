@@ -329,14 +329,14 @@ void App::logKnife(const Hit& hit) {
     record.log.add(LogLine("knife").number("id", targetOf(size_t(hit.who)).id).text("region", regionName(hit.region)).number("damage", hit.damage, 1).flag("killed", hit.killed), time);
 }
 
-void App::logEnemyShot(const BotShot& b) {
+void App::logEnemyShot(const BotShot& b, float left) {
     if (!record.log.isOpen() || b.who < 0 || size_t(b.who) >= bots.list.size()) return;
     const LoggedTarget& t = targetOf(size_t(b.who));
     const AimOffset a = offsetOf(size_t(b.who));
     LogLine l("enemy_shot");
     l.number("id", t.id).text("gun", gunName(b.gun)).number("damage", b.damage, 1);
     b.damage > 0 ? l.text("region", regionName(b.region)) : l.nothing("region");
-    record.log.add(l.flag("wall", b.wall).flag("visible", t.visible).list("off", of(a)).number("dist", a.dist, 0).number("life", std::max(0.f, life - b.damage), 1), time);
+    record.log.add(l.flag("wall", b.wall).flag("visible", t.visible).list("off", of(a)).number("dist", a.dist, 0).number("life", std::max(0.f, left), 1), time);
 }
 
 void App::logDeath(const BotShot& b) {

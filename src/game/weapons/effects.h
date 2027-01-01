@@ -114,6 +114,7 @@ struct FxPlace {
     bool inCamera = false;
     Bone local;
     bool unmirrored = false;  // stays as it is in the left hand
+    float pace = 1;  // times how fast it goes
     float minError = 0, maxError = 360;
 };
 

@@ -92,9 +92,11 @@ game ([how](docs/TAPS.md)).
 Some pieces of a map move or break, as in the game: on Ascent, the doors of A and B start open and F at their switch ("Use Object" in the
 Controls page) closes and opens them, bullets turn them red and then destroy them, and the plates in mid and the glass of A break. Each round puts everything back.
 
-You play as Jett in every mode but the rhythm one: smoke (C, hold to bend it), Updraft (Q), Tailwind (E, then E again to dash) and
-Blade Storm (X, left button for one knife, right button for all of them), and holding the jump key glides. The keys are in the Controls
-page. Smokes also hide you from the bots.
+The agent is chosen in the Collection, and two have abilities in every mode but the rhythm one. Jett: smoke (C, hold to bend it), Updraft (Q), Tailwind (E, then E again to dash) and
+Blade Storm (X, left button for one knife, right button for all of them), and holding the jump key glides. Smokes also hide you from the bots.
+Reyna: Leer (C, left button to throw it), which leaves near-sighted the bots that look at it, and the soul orbs of who she kills, for Devour
+(Q, heals, also over the full life) and Dismiss (E, nothing hurts you; E again ends it). With Empress (X) she shoots faster, each kill heals
+by itself and Dismiss hides her from the bots. The keys are in the Controls page.
 
 The horde is a drill that needs no editor, in any map: enemies run to you from every side, without end, and the streak goes back to zero when one
 gets to you. Choose "Play the horde" in the main menu, or start it where you stand in the Match page of the Esc menu, which also says how

@@ -23,9 +23,9 @@ struct Command {
     float yaw = 0;  // radians
     bool jump = false, crouch = false, walk = false;
     bool jumpHeld = false;
-    // of the abilities: added to the speed after everything else (uu/s2), and times the gravity and the most speed
+    // of the abilities: added to the speed after everything else (uu/s2), and times the gravity, the most speed and how soon it is reached
     Vec3 force;
-    float gravity = 1, top = 1;
+    float gravity = 1, top = 1, quick = 1;
 };
 
 // What a bullet that hits does to the speed. Each kind has its own strength and time; with several at once the slowest wins.

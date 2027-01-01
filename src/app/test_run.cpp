@@ -175,6 +175,11 @@ void App::testSequence() {
     size_t n = 0;
     char left[16];
     if (!getenv_s(&n, left, "VAL_LIFE") && n) life = float(std::atof(left));
+    if (test.dies >= 0 && elapsed() >= test.dies) {
+        test.dies = -1;
+        life = 0;
+        die(Body, {1, 0, 0});
+    }
     if (testStep < test.sequence.size() && elapsed() > test.sequence[testStep].second)
         (hand == 2 ? knife : weapon).test(test.sequence[testStep++].first.c_str());
 }
@@ -241,7 +246,9 @@ void App::testStrip() {
         renderer.saveBmp((test.folder / (L"q" + std::to_wstring(done++) + L".bmp")).wstring());
         // what is alive in each frame
         std::ofstream(test.folder / L"strip.txt", done > 1 ? std::ios::app : std::ios::trunc) << "q" << done - 1 << " at "
-            << inHand.actionTime() << '\n' << inHand.effectsList();
+            << inHand.actionTime() << '\n' << inHand.effectsList() << (usesAbilities() ? "abilities: " + abilityView.list() + '\n' : "")
+            << "bots that see the player: " << std::ranges::count_if(bots.list, [](const Bot& b) { return b.alive && b.seesPlayer; })
+            << ", near-sighted: " << std::ranges::count_if(bots.list, [](const Bot& b) { return b.alive && b.dazed > 0; }) << ", life " << life << "\nsounds: " << sound.names() << '\n';
         if (cuts.contains(done)) inHand.test(cuts[done].c_str());
     }
     if (done == when.size()) test.time = 0;

@@ -637,8 +637,8 @@ void Particles::step(float dt, int state, const WhereIs& where, const Matrix& ca
         i.heats = 0;
         for (int drawGroups = 0; drawGroups <= priorTo; drawGroups++) {
             // whoever is born ahead (WarmupTime) runs that time at once
-            dt = drawGroups < priorTo ? dtHeat : dtFrame;
             const FxPlace& l = *i.place;
+            dt = (drawGroups < priorTo ? dtHeat : dtFrame) * l.pace;
             Matrix b;
             if (i.loose) {
             } else if (!where(l.point, b)) {

@@ -29,7 +29,7 @@ next life in the same place has another `id`. `null` is what does not apply or w
 | `shot` | each shot | see below |
 | `knife` | a swing that hit | `id`, `region`, `damage`, `killed` |
 | `ability` | something of an ability | `name` |
-| `enemy_shot` | an enemy fires | `id`, `gun`, `damage` (0: it missed), `region`, `wall`, `visible` (whether the player saw who fired), `off`, `dist`, `life` (of 150, with the armor, after it) |
+| `enemy_shot` | an enemy fires | `id`, `gun`, `damage` (0: it missed; `life` stays the same where an ability took it), `region`, `wall`, `visible` (whether the player saw who fired), `off`, `dist`, `life` (of 150, with the armor, after it) |
 | `death` | the player dies | `id` of who did it, `visible`, `pos` |
 | `perf` | every 5 s of play | `fps`, `frame_ms` `[p50, p95, p99, worst]`, `game_ms`, `render_ms`, `gpu_ms`, `input_to_present_ms` `[p50, p99]` |
 | `stutter` | a frame took more than 12 ms and 2.5 times the usual | `ms`, `pos` |

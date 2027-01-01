@@ -56,6 +56,7 @@ struct Bot {
     float gaze = 0;  // where it looks
     int magazine = 25;
     bool seesPlayer = false, aimsAtHead = false, blocked = false, shooting = false;
+    float dazed = 0;  // seconds it is still near-sighted
     float tSees = 0, error = 0, wait = 0, tFlash = 9;
     int nShot = 0;
     float pulls = 0;  // bot aim
@@ -155,6 +156,8 @@ public:
     void fall(const Player& player, float yaw, float pitch, BotGun gun, int region, const Vec3& dir, int agent, int body);
     void rise() { fallen.reset(); }
     std::optional<Bot> fallen;
+    std::vector<Vec3> glares;  // what leaves near-sighted whoever looks at it
+    bool unseen = false;  // the player
     Vec3 waist(const Bot& b, float k = 1) const;
     std::vector<int> agents;  // body of each agent ready to appear, -1 for an empty place
     BotRules rules;
@@ -167,6 +170,7 @@ private:
     void hurt(Bot& target, Hit& a, const Vec3& dir);
     void walk(Bot& b, const World& m, const Vec3& eye, bool looks, float dt, Command& c);
     bool hideout(Bot& b, const World& m, const Vec3& eye, const Vec3& p);
+    bool glared(const Bot& b, const World& m) const;
     void watch(Bot& b, const Vec3& eye, float dt);
     void animate(Bot& b, float dt);
     void lie(Bot& b, const World& m) const;

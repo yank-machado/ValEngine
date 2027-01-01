@@ -1,5 +1,6 @@
 #include "game/abilities/ability_kit.h"
 #include "game/abilities/jett.h"
+#include "game/abilities/reyna.h"
 #include <algorithm>
 
 namespace {
@@ -11,7 +12,7 @@ namespace {
     constexpr struct {
         const char* agent;
         std::unique_ptr<AbilityKit> (*make)();
-    } kKits[]{{"Wushu", make<Jett>}};
+    } kKits[]{{"Wushu", make<Jett>}, {"Vampire", make<Reyna>}};
 }
 
 float curvePiece(float t, float t0, float v0, float s0, float t1, float v1, float s1) {

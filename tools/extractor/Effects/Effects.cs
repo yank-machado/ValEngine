@@ -25,7 +25,7 @@ sealed record Swap(string? Material, SortedDictionary<string, float> Stats, Sort
 sealed class Effects(DefaultFileProvider game, int variant = 0) {
     readonly Dictionary<string, int> index = new(StringComparer.OrdinalIgnoreCase);
     readonly List<(string FilePath, int Color, Dictionary<string, Swap> Swaps, Dictionary<string,
-        (float T, float V)[]> Enters)> systems = [];
+        (float T, float V)[]> Enters, float Away)> systems = [];
     public readonly List<Place> Places = [];
     // Materials that paint everything within a ball, whose radius is the first number of the particle. The program of the game that
     // does it reads the image already drawn, so the app has its own; the number is how sharp the edge is, read from the material.
@@ -33,7 +33,7 @@ sealed class Effects(DefaultFileProvider game, int variant = 0) {
     int groups;
     // The same effect is added once for each set of swaps and for each alternate color requested.
     int System(string p, object? color = null, object? swaps = null, Dictionary<string, (float T, float V)[]>? enters = null,
-        bool ofList = false) {
+        bool ofList = false, float away = 0) {
         var t = new Dictionary<string, Swap>(StringComparer.OrdinalIgnoreCase);
         foreach (var f in Items(swaps)) {
             var n = new SortedDictionary<string, float>(StringComparer.Ordinal);
@@ -58,10 +58,11 @@ sealed class Effects(DefaultFileProvider game, int variant = 0) {
             which = variant;  // here the skin's alternate color beats the one written in the list (Override Variant Colors)
         var lookupKey = p + "#" + which + string.Concat(t.OrderBy(q => q.Key).Select(q => q.Key + ":" + q.Value.LookupKey))
             + (enters is { Count: > 0 } ? Names.EnterPrefix + string.Join(";",
-            enters.Select(q => q.Key + "=" + string.Join(",", q.Value.Select(k => $"{k.T}:{k.V}")))) : "");
+            enters.Select(q => q.Key + "=" + string.Join(",", q.Value.Select(k => $"{k.T}:{k.V}")))) : "")
+            + (away > 0 ? "#away " + away : "");
         if (!index.TryGetValue(lookupKey, out var i)) {
             index[lookupKey] = i = systems.Count;
-            systems.Add((p, which, t, enters ?? []));
+            systems.Add((p, which, t, enters ?? [], away));
         }
         return i;
     }
@@ -132,10 +133,11 @@ sealed class Effects(DefaultFileProvider game, int variant = 0) {
             0, 0, Yes(Field(f, "AttachToVFX_Camera")), Convert.ToInt32(Field(f, "SortPriority") ?? 0), group, lag));
     }
     // Effect the skin's logic spawns by itself. spin: quaternion (4) or angles (3).
+    // away: how far from the eye it is seen, which chooses the level of each emitter; 0: the first, of what is on the screen or in the hands
     public int Newer(string action, string file, string point, double[] pos, double[] spin, double[] scale, int group, float lag,
-        int zoom = -1, Dictionary<string, (float T, float V)[]>? enters = null) {
+        int zoom = -1, Dictionary<string, (float T, float V)[]>? enters = null, float away = 0) {
         static float[] F(double[] v) => [.. v.Select(x => (float)x)];
-        var s = System(file, enters: enters);
+        var s = System(file, enters: enters, away: away);
         Places.Add(new(action, s, point, F(pos), spin.Length == 4 ? F(spin)
             : Quat(new FRotator((float)spin[0], (float)spin[1], (float)spin[2])), F(scale), zoom, 0, 360, 0, 0, false, 0, group,
             lag));
@@ -523,7 +525,7 @@ sealed class Effects(DefaultFileProvider game, int variant = 0) {
         var nm = 0;
         var emitters = 0;
         var order = -1;
-        foreach (var (s, itsColor, itsSwaps, itsEntry) in systems) {
+        foreach (var (s, itsColor, itsSwaps, itsEntry, itsAway) in systems) {
             entry = itsEntry;
             driven = Driven.GetValueOrDefault(s) ?? [];
             cycle = cycles.GetValueOrDefault(waits.Count) ?? [];
@@ -538,14 +540,16 @@ sealed class Effects(DefaultFileProvider game, int variant = 0) {
                     q.GetOrDefault<FPackageIndex>("Material")?.ResolvedObject?.GetPathName() ?? "");
             if (ps == null) Log.Step("Notice", "effect not read: " + s);
             order = -1;
+            var level = Math.Max(0, (ps?.GetOrDefault<float[]>("LODDistances", []) ?? []).TakeWhile(d => d <= itsAway).Count() - 1);
             foreach (var at in ps?.GetOrDefault<FPackageIndex[]>("Emitters", []).Select(x => x?.Load()).OfType<UObject>() ?? []) {
                 order++;  // The game chooses emitters by level of detail. "Detail Quality" on Low is level 0.
-                if (at.Properties.FirstOrDefault(p => p.Name.Text == "DetailModeBitmask")?.Tag?.GenericValue is {} level
-                    && (Convert.ToInt32(level) & 1) == 0) {
+                if (at.Properties.FirstOrDefault(p => p.Name.Text == "DetailModeBitmask")?.Tag?.GenericValue is {} detail
+                    && (Convert.ToInt32(detail) & 1) == 0) {
                     types["from another level of detail"] = types.GetValueOrDefault("from another level of detail") + 1;
                     continue;
                 }
-                var lod = at.GetOrDefault<FPackageIndex[]>("LODLevels", []).FirstOrDefault()?.Load();
+                var levels = at.GetOrDefault<FPackageIndex[]>("LODLevels", []);
+                var lod = levels.ElementAtOrDefault(Math.Min(level, levels.Length - 1))?.Load();
                 if (lod == null || !lod.GetOrDefault("bEnabled", true)) continue;
                 UObject? M(string n) => lod.GetOrDefault<FPackageIndex>(n)?.Load();
                 if (M("RequiredModule") is not {} req || M("SpawnModule") is not {} spawn) continue;

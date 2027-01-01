@@ -32,6 +32,7 @@ add_library(val_rules STATIC
   src/engine/render/occlusion.cpp
   src/game/abilities/ability_kit.cpp
   src/game/abilities/jett.cpp
+  src/game/abilities/reyna.cpp
   src/game/bots/bot_pose.cpp
   src/game/bots/bots.cpp
   src/game/drills/attack_drill.cpp
