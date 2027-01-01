@@ -82,6 +82,10 @@ int App::run(HINSTANCE instance) {
         placeCamera();
         playDrill(options.drill);
     }
+    if (options.horde && level.hasMap) {
+        placeCamera();
+        playHorde(false);
+    }
     startReaders();
     connectCombat();
     hands = !test.on || !test.keys.empty() || test.mouse || test.mouseDown;

@@ -46,7 +46,7 @@ void App::beginLog(const std::string& when) {
     first.number("version", TrainingLog::kVersion).text("when", when).text("app", options.version).text("map", textOf(level.name)).text("place", place)
         .text("level", difficulty);
     drill ? first.text("drill", drillTitle) : first.nothing("drill");
-    first.flag("bots_shoot", settings.botsShoot > 0 && !level.isSkinsRange).flag("bots_armor", settings.botsArmor > 0).number("ammo", drill ? settings.drillAmmo : 1)
+    first.flag("bots_shoot", mode->botRules(settings, true).shootBack && !level.isSkinsRange).flag("bots_armor", settings.botsArmor > 0).number("ammo", drill ? settings.drillAmmo : 1)
         .number("sens", settings.sens, 4).number("ads_sens", settings.adsSens, 4).number("scope_sens", settings.scopeSens, 4)
         .number("degrees_per_count", degreesPerCount(settings.sens, 1, 1), 6).number("fov", 103)
         .list("resolution", {renderer.screenWidth(), renderer.screenHeight()}, 0).number("fps_limit", settings.gameFps).number("step_hz", 1 / kStep);
