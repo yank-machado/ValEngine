@@ -85,10 +85,9 @@ You play as Jett in every mode but the rhythm one: smoke (C, hold to bend it), U
 Blade Storm (X, left button for one knife, right button for all of them), and holding the jump key glides. The keys are in the Controls
 page. Smokes also hide you from the bots.
 
-### Planned
-
-- **Horde, as a drill.** Enemies that come from every side, without end, used to be a mode of its own. It was removed because it is not
-  worth a whole mode: it is planned to come back as a drill, next to the others.
+The horde is a drill that needs no editor, in any map: enemies run to you from every side, without end, and the streak goes back to zero when one
+gets to you. Choose "Play the horde" in the main menu, or start it where you stand in the Match page of the Esc menu, which also says how
+many come at once, how they move and whether they shoot.
 
 ## Build
 

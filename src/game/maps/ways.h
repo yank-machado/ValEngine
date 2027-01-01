@@ -17,6 +17,8 @@ public:
     int nearest(const Vec3& feet) const;  // -1: nothing there
     std::vector<int> route(int from, int to, float most = 6000) const;  // both included; empty when there is no way that short
     std::vector<Vec3> walk(const World& world, const Vec3& from, const Vec3& to, float most = 6000) const;  // only its corners
+    // Walks from one to the other without going around anything.
+    static bool straight(const World& world, const Vec3& a, const Vec3& b);
     // How much longer the way around the walls is, in cm: 0 when nothing is between them.
     float detour(const World& world, const Vec3& ear, const Vec3& sound) const;
 private:

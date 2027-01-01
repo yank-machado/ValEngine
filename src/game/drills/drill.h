@@ -13,6 +13,7 @@ struct DrillPlace {
     float yaw = 0;
     BotRules bots;
     bool heals = true;  // each kill gives the life back
+    bool horde = false;  // whether they shoot is another setting, and not that of the other drills
 };
 
 class Drill : public BotPilot {

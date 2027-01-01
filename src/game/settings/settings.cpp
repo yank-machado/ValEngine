@@ -54,6 +54,9 @@ template <class F> static void fields(Settings& a, F f) {
     f("outline", a.outline, 0.f, 1.f);
     f("outline_color", a.outlineColor, 0.f, 2.f);
     f("bots_shoot", a.botsShoot, 0.f, 1.f);
+    f("horde_approach", a.hordeApproach, 0.f, 6.f);
+    f("horde_count", a.hordeCount, 1.f, 12.f);
+    f("horde_shoot", a.hordeShoot, 0.f, 1.f);
 }
 
 bool loadSettings(Settings& a, const std::string& file) {
