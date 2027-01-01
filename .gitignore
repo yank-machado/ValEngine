@@ -6,6 +6,7 @@ obj/
 play/
 /beatmaps/
 /drills/
+/pixels/
 /training.txt
 /logs/
 *.jsonl

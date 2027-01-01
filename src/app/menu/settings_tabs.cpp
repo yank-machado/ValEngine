@@ -89,6 +89,8 @@ void SettingsTabs::controls(int subpage) {
         default:
             kit_.section("INTERFACE");
             for (const Action a : {ActShop, ActScoreboard, ActChat, ActRestart}) keyRow(a);
+            kit.section("PIXELS");
+            for (const Action a : {ActAngles, ActMarkPixel}) keyRow(a);
     }
     kit_.endList();
 }

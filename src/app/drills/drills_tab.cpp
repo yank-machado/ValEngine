@@ -188,6 +188,7 @@ void App::drillRows() {
     kit.onOff("Bots Shoot Back", settings.botsShoot, "The horde has its own, in HORDE.");
     kit.onOff("Armor", settings.botsArmor);
     kit.onOff("Show Hitboxes", settings.botsHitboxes);
+    pixelRows();
 }
 
 void App::hordePage() {
