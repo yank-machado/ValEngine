@@ -6,6 +6,7 @@ obj/
 play/
 /beatmaps/
 /drills/
+/training.txt
 *.log
 
 # Key and mappings of the game, of each computer

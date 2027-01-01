@@ -70,6 +70,7 @@ int App::run(HINSTANCE instance) {
     backToStart();
     if (!level.isMenu) startBots();
     if (test.on) testSettings();
+    startTraining();
     restartBots();
     if (test.on && !test.drill.empty()) {
         const auto file = drillsFolder() / (test.drill + ".drill");
@@ -370,6 +371,7 @@ bool App::frame() {
 
 void App::close() {
     if (ui.ready) chatMatch();
+    keepTraining();
     sound.muteAll();
     if (!ui.unattended) ClipCursor(nullptr);
     const bool saved = test.on || saveSettings(settings, settingsFile);

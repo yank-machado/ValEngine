@@ -46,6 +46,7 @@ add_library(val_rules STATIC
   src/game/maps/map_parts.cpp
   src/game/maps/ways.cpp
   src/game/modes/narration.cpp
+  src/game/modes/training.cpp
   src/game/player/footsteps.cpp
   src/game/player/movement.cpp
   src/game/rhythm/auto_map.cpp
@@ -153,6 +154,7 @@ add_executable(ValEngine WIN32
   src/app/menu/settings_tabs.cpp
   src/app/menu/showcase.cpp
   src/app/menu/skin_pictures.cpp
+  src/app/menu/training_page.cpp
   src/app/map_parts.cpp
   src/app/spike_play.cpp
   src/app/main.cpp
@@ -167,6 +169,7 @@ add_executable(ValEngine WIN32
   src/app/setup.cpp
   src/app/simulation.cpp
   src/app/test_run.cpp
+  src/app/training_play.cpp
   src/app/updates.cpp
   src/app/window.cpp
   src/app/app.rc)
@@ -180,7 +183,7 @@ target_compile_definitions(launcher PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN
 
 enable_testing()
 set(STATS_FILE "${CMAKE_SOURCE_DIR}/tests/weapon_stats.txt")
-foreach(name abilities chat movement recoil bots crosshair rhythm light attack_drill defense_drill drill_code spike narration walls ways scene)
+foreach(name abilities chat movement recoil bots crosshair rhythm light attack_drill defense_drill drill_code spike narration training walls ways scene)
   add_executable(${name}_tests tests/${name}_tests.cpp)
   target_link_libraries(${name}_tests PRIVATE val_rules)
   target_compile_definitions(${name}_tests PRIVATE STATS_FILE="${STATS_FILE}")

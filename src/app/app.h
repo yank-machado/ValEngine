@@ -10,6 +10,7 @@
 #include "app/menu/menu_kit.h"
 #include "app/menu/showcase.h"
 #include "app/menu/skin_pictures.h"
+#include "app/menu/training_page.h"
 #include "app/options.h"
 #include "app/program.h"
 #include "app/rhythm/hit_sounds.h"
@@ -26,6 +27,7 @@
 #include "game/bots/bot_renderer.h"
 #include "game/drills/drill.h"
 #include "game/modes/scoreboard.h"
+#include "game/modes/training.h"
 #include "game/maps/level.h"
 #include "game/maps/ways.h"
 #include "game/modes/game_mode.h"
@@ -143,6 +145,15 @@ private:
     void knifeSwing(const KnifeSwing& swing, int which);
     void feedKill(const Hit& hit, const std::string& weaponName, bool wall);
 
+    // training_play.cpp: what is kept of each session, to see the progress
+    void startTraining();
+    void beginTraining();  // the numbers of the scoreboard are at zero, or the difficulty changed
+    void keepTraining();  // what was done so far
+    void watchTraining();  // once per frame, before the shots
+    std::string trainingPlace() const;  // empty: nothing here is training
+    std::string trainingLevel() const;
+    void trainingPage();
+
     // simulation.cpp: keys, movement and weapon
     void readKeys();
     void captureKey();
@@ -224,7 +235,7 @@ private:
     void buy(const std::string& weaponName);
 
     // menu/pause_menu.cpp: the menu over the match, which is also the main menu
-    enum Page { MatchPage, CollectionPage, GeneralPage, ControlsPage, CrosshairPage, VideoPage, AudioPage, kPages };
+    enum Page { MatchPage, CollectionPage, GeneralPage, ControlsPage, CrosshairPage, VideoPage, AudioPage, TrainingTab, kPages };
     void drawMenu();
     void say(MenuKit::Cue cue);
     void menuSounds();  // once per frame: the volume, and what opens and closes
@@ -445,6 +456,8 @@ private:
     const std::filesystem::path handsFolder;
     void pollAgents();
     Scoreboard scoreboard;
+    ReactionClock reactions;
+    Training training;
     std::vector<Agent> agents;
     std::string agentInUse = "Wushu", agentLoading;  // Wushu: the name Jett has in the files
     std::future<std::shared_ptr<const Hands>> handsLoad;
@@ -475,6 +488,7 @@ private:
     // Menus
     MenuKit kit{gameHud.art};
     SkinPictures pictures;
+    TrainingPage progress{kit};
     int page = MatchPage;
     std::array<int, kPages> subpage{};
     struct Shelf {

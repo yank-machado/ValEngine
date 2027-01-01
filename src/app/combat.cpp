@@ -41,10 +41,12 @@ bool App::botsActive() const {
 
 void App::restartBots() {
     chatMatch();
+    keepTraining();
     life = kFullLife;
     deaths = 0;
     matchTime = 0;
     scoreboard = {};
+    beginTraining();
     gameHud.clear();
     narrator.silence(sound);
     narration.reset(test.on ? 7u : std::random_device{}());
@@ -101,6 +103,7 @@ void App::respawn() {
     life = kFullLife;
     parts.reset();
     bots.list.clear();
+    reactions.clear();
     bots.shots.clear();
     bots.steps.clear();
     if (drill) drill->playerBack();
@@ -170,6 +173,7 @@ void App::playerShot(std::vector<Bullet>& bullets, const Damage& damage, bool is
     for (Bullet& b : bullets) {
         const Hit c = bots.shoot(b.from, b.dir, b.path.until, damage, drawAlpha, &b.path, bullets.size() > 1);
         scoreboard.shot(c, std::exchange(isNew, false));
+        if (c.found) reactions.hit(size_t(c.who), matchTime, scoreboard.reactions);
         b.didHit = c.found;
         b.hitAt = c.dist;
         if (!c.found) continue;

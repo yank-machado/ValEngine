@@ -263,6 +263,7 @@ void App::updateWeapons() {
         suffer(camera.eye);
         if (stood && bots.fallen) placeCamera();  // in this same image the eyes are already out of the head
     }
+    watchTraining();
     if (!fire) triggerReleased = true;
     const WeaponButtons buttons = test.on && test.keys.empty() ? testButtons(fire) : handsButtons(fire);
     const auto state = [&](float weaponSpeed) {
