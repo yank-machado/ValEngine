@@ -175,16 +175,21 @@ sealed partial class Sounds(DefaultFileProvider game) {
     // The audio of a sound: loose in the Media folder, or inside a bank already loaded.
     readonly Dictionary<string, string> looseParts = game.Files.Keys.Where(k => k.Contains("/WwiseAudio/Media/")
         && k.EndsWith(".wem")).GroupBy(k => Path.GetFileNameWithoutExtension(k))
-        .ToDictionary(g => g.Key, g => g.FirstOrDefault(k => k.Contains("/en-US/")) ?? g.First());  // the narration is always in English
+        .ToDictionary(g => g.Key, g => g.FirstOrDefault(k => k.Contains("/en-US/")) ?? g.First());
     byte[]? Audio(uint id) {
         if (looseParts.TryGetValue(id.ToString(), out var c)) return game.SaveAsset(c);
-        var dic = (System.Collections.IDictionary)typeof(WwiseProvider).GetField("_wwiseEncodedMedia",
-            BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(wwise)!;
         var k = id.ToString();
-        if (dic.Contains(k)) return (byte[]?)dic[k]!.GetType().GetMethod("GetData")!.Invoke(dic[k], null);
+        if (InBanks.Contains(k)) return (byte[]?)InBanks[k]!.GetType().GetMethod("GetData")!.Invoke(InBanks[k], null);
         Log.Step("Notice", $"audio {id} not found");
         return null;
     }
+    System.Collections.IDictionary InBanks => (System.Collections.IDictionary)typeof(WwiseProvider).GetField("_wwiseEncodedMedia",
+        BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(wwise)!;
+    // A line has the same number in the bank of every language, and only its audio changes. The game installs the banks in English even
+    // when the audio is in another language, so what counts is the audio: in English if it is there, or else in the language installed.
+    int Language(Hierarchy h) => h.Data is not HierarchySoundSfxVoice s ? 2
+        : looseParts.TryGetValue(s.Source.SourceId.ToString(), out var c) ? c.Contains("/en-US/") ? 0 : 1
+        : InBanks.Contains(s.Source.SourceId.ToString()) ? 1 : 2;
     // Volume by distance: the first curve of the attenuation tied to the sound (property 70).
     // Comes out as gain every 250 uu, from 0 to 10000. The game stores gain minus 1 and the shape of each segment.
     public const int CurvePoints = 41;
@@ -509,8 +514,8 @@ sealed partial class Sounds(DefaultFileProvider game) {
     }
 
     // The structure of the event: what plays together, what is rolled and at what volume.
-    IEnumerable<Hierarchy> Node(uint id) => (IEnumerable<Hierarchy>)typeof(WwiseProvider).GetMethod("GetHierarchiesById",
-        BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(wwise, [id])!;
+    IEnumerable<Hierarchy> Node(uint id) => ((IEnumerable<Hierarchy>)typeof(WwiseProvider).GetMethod("GetHierarchiesById",
+        BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(wwise, [id])!).OrderBy(Language);
     static string Props(BaseHierarchy b) => string.Join(" ",
         b.PropBundle.Props.Select(p => $"p{p.Id}={p.Value.f32:0.##}")
         .Concat(b.PropBundle.PropRanges.Select(p => $"r{p.Id}={p.Min.f32:0.##}..{p.Max.f32:0.##}")))
