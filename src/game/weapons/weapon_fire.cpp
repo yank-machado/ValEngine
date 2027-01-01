@@ -142,7 +142,7 @@ void Weapon::fire(bool alt, const ShotState& e, const Vec3& eye, float yaw, floa
         bulletsInWorld(es, n.shot.range, n.shot.damage, false, world);
     }
     if (const WeaponInfo* i = findWeapon(item_->name); i && i->closes && e.aiming)
-        closes_ = 1 / (n.shot.fireRate * n.zoomFireRate);  // the scope waits for the whole firing state (DoesPreventZoomWhileFiring)
+        closes_ = 1 / (n.shot.fireRate * n.zoomFireRate * stim.fires);  // the scope waits for the whole firing state (DoesPreventZoomWhileFiring)
 }
 
 void Weapon::update(float dt, const WeaponButtons& b, ShotState state, const Vec3& eye, float yaw, float tilt, const World& world,
@@ -172,7 +172,7 @@ void Weapon::update(float dt, const WeaponButtons& b, ShotState state, const Vec
     applySway(dt, yaw, tilt, state.onGround);
     run(dt);
     dtFx_ += dt;
-    const float acts = quick_ ? dt * n.quickPace : dt;
+    const float acts = (quick_ ? dt * n.quickPace : dt) / (equipping() ? stim.equips : reloading() ? stim.reloads : 1);
     tAction_ += acts;
     for (Splice& e : splice_) e.t += dt;
     tShot_ += dt;
@@ -366,7 +366,8 @@ void Weapon::update(float dt, const WeaponButtons& b, ShotState state, const Vec
     state.aiming = aim_ >= 1;
     state.sight = aim_;
     state_ = state;
-    recoil_.step(dt, state);
+    // the recoil counts the time between shots by the fire rate of the weapon: faster, the same count goes by sooner
+    recoil_.step(dt * stim.settles, state);
     if (attachedTo) remaining_ = 0;
     // As in the game, each press starts the inspection over, as long as the weapon is doing nothing else.
     if (clickedInspect && !attachedTo && !b.shoot && aim_ <= 0 && !reloading())
@@ -397,7 +398,7 @@ void Weapon::update(float dt, const WeaponButtons& b, ShotState state, const Vec
             fire(true, state, eye, yaw, tilt, world, sound);
             remaining_--;
             // BurstRecoveryTime starts once the last shot's own interval is over: Bulldog 2.1 bursts per second, Stinger 2.1
-            wait_ += 1 / n.alt.fireRate + (remaining_ > 0 && bullets > 0 ? 0 : n.alt.pause);
+            wait_ += (1 / n.alt.fireRate + (remaining_ > 0 && bullets > 0 ? 0 : n.alt.pause)) / stim.fires;
             if (remaining_ == 0 || bullets == 0) {
                 remaining_ = 0;
                 break;
@@ -406,7 +407,7 @@ void Weapon::update(float dt, const WeaponButtons& b, ShotState state, const Vec
         }
         const bool alt = alternating && !normal;
         const float cad = alt ? n.alt.fireRate : n.shot.fireRate * (state.aiming ? n.zoomFireRate : info && info->heats ? 1 + curveValue(kHeat, hot_) : 1);
-        wait_ += 1 / cad;
+        wait_ += 1 / (cad * stim.fires);
         (alt ? altRequest_ : request_) = 0;
         fire(alt, state, eye, yaw, tilt, world, sound);
         if (alt || !n.automatic) break;

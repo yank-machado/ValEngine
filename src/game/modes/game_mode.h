@@ -2,12 +2,11 @@
 // return it in makeGameMode.
 #pragma once
 #include "game/bots/bots.h"
+#include "game/player/vitals.h"
 #include "game/settings/settings.h"
 #include <memory>
 
 struct Level;
-
-inline constexpr float kFullLife = 150;  // life and armor added
 
 class GameMode {
 public:

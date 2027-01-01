@@ -92,6 +92,7 @@ public:
         int killsOf = 2, kills = -1, killsNeeded = 0;  // of the one that comes back with them; below 0: it does not need any now
         float left = -1;  // of the bar over them, from 0 to 1; below 0: none
         std::string leftText;  // under it
+        std::string notice;  // in its place: why an ability did nothing
     };
     void drawAbilities(const Abilities& a);
     void drawKills();

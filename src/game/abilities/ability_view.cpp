@@ -9,6 +9,7 @@
 #include <utility>
 
 namespace {
+    constexpr const char* kOnHand = "Hand:";  // and the bone of the arms the effect is on
     constexpr int kInWorld = 4;  // see the extractor
     constexpr float kTrip = .05f, kStays = 5;  // seconds a thrown knife takes to get there and stays on the wall: ours
     // FXC_Wushu_4_SmokeNearsight and its parent
@@ -198,7 +199,7 @@ void AbilityView::effect(const std::string& name, int id, const Vec3& at) {
     const std::string there = name + '@' + std::to_string(id % kInWorld);
     bool inHands = false, onEyes = false, onGround = false;
     for (const FxPlace& p : data_->fx.places)
-        if (p.action == name) (p.point == "Held" ? inHands : p.point == "Ground" ? onGround : onEyes) = true;
+        if (p.action == name) (p.point == "Held" || p.point.starts_with(kOnHand) ? inHands : p.point == "Ground" ? onGround : onEyes) = true;
     if (inHands) held_.bind(data_, data_->fx, data_->pin, name, false, {});
     if (onEyes) mine_.bind(data_, data_->fx, data_->pin, name, false, {});
     if (onGround) world_.bind(data_, data_->fx, data_->pin, name, false, {});
@@ -373,7 +374,10 @@ bool AbilityView::fog(Renderer& v, const Frame& f, const AbilityKit& kit) {
 
 const char* AbilityView::holding(const AbilityKit& kit) const {
     if (kit.ammo >= 0) return "held";
-    return now_ && now_->name.starts_with("smoke") ? "smoke" : "";
+    if (now_)
+        for (const auto& [name, sway] : data_->sways)
+            if (now_->name.starts_with(name) && (now_->name.size() == name.size() || now_->name[name.size()] == '.')) return name.c_str();
+    return "";
 }
 
 // As in the program of the arms (FP_Core_AnimGraph), the same one of the weapons: see Weapon::applySway and Weapon::update.
@@ -539,7 +543,12 @@ void AbilityView::drawHands(Renderer& v, const Frame& f, const Hands& hands, con
         const int bone = d.held.bone(("Knife" + std::to_string(k)).c_str());
         places_.push_back((bone >= 0 ? bones[size_t(bone)] : bones[0]) * socket);
     }
-    held_.step(f.dt, 0, [&](const std::string&, Matrix& at) {
+    held_.step(f.dt, 0, [&](const std::string& point, Matrix& at) {
+        if (point.starts_with(kOnHand)) {
+            const int bone = d.arms.bone(point.c_str() + std::strlen(kOnHand));
+            at = (bone >= 0 ? posed[size_t(bone)] : Matrix{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}) * body;
+            return true;
+        }
         at = inHand;
         const Vec3 from = transformPoint(left_, eyeOf(f.cam));
         at[12] = from.x;

@@ -154,6 +154,10 @@ void App::rhythmKills() {
 
 void App::feedKill(const Hit& hit, const std::string& weaponName, bool wall) {
     gameHud.killed({fighter(-1), fighter(hit.agent), weaponName, hit.region == Head, wall, Weapon::match.inRound}, time);
+    if (usesAbilities() && hit.who >= 0 && size_t(hit.who) < bots.list.size()) {
+        const Player& body = bots.list[size_t(hit.who)].j;
+        abilities->fell(body.pos + Vec3{0, 0, body.height / 2});
+    }
 }
 
 void App::hitEffect(const Hit& hit, const Vec3& at, const Vec3& dir, float falloff) {
@@ -272,8 +276,9 @@ void App::suffer(const Vec3& eye) {
                 const Vec3 at = b.from + b.dir * touch.dist, off = at - eye;
                 if (hasSound) surfaceSounds.impact(sound, touch.kind, touch.surface, std::sqrt(dot(off, off)), sideOf(at, eye));
             }
-        if (b.damage <= 0 || life <= 0) continue;
-        life -= b.damage;
+        if (b.damage <= 0 || life <= 0 || (usesAbilities() && abilities->untouchable)) continue;
+        if (life >= kFullLife) mended = 0;
+        life -= usesAbilities() ? abilities->absorb(b.damage) : b.damage;
         player.tag(b.wall ? Tag::ThroughWall : Tag::Bullet);
         measures.damageTaken += b.damage;
         gameHud.hurt(b.from, time);

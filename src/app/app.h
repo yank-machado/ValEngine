@@ -178,6 +178,7 @@ private:
     void abilityKeys();
     void pushAbilities(Command& c, float step) const;
     void stepAbilities(const Command& c);
+    void applyAbilities();
     void playAbilities();
     void abilityShot(const AbilityShot& shot);
     void hudAbilities();
@@ -199,7 +200,7 @@ private:
     void pollVoices();
     void hudTop();
     void hudBoard();
-    std::pair<float, float> lifeAndArmor() const;
+    Vitals lifeAndArmor() const;
     void hudGame();  // the panels of the game
     std::string nameOf(const std::string& agentFile) const;
     void hitEffect(const Hit& hit, const Vec3& at, const Vec3& dir, float falloff);  // blood or sparks, which follow the body
@@ -454,7 +455,7 @@ private:
     Player shown;  // the player now, between two steps: what the camera follows
     float yaw = 0, pitch = 0;
     Camera camera;
-    float life = kFullLife;
+    float life = kFullLife, mended = 0;  // mended: see vitalsOf
     bool alive = true;  // decided once per frame, before the bots shoot
     int deaths = 0;
     double diedAt = 0;

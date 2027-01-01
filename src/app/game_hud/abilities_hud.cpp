@@ -78,7 +78,10 @@ void GameHud::drawAbilities(const Abilities& a) {
                 HudColor{1, 1, 1, q < a.kills ? .8f : .25f});
         }
     }
-    if (a.left < 0) return;
+    if (a.left < 0) {
+        if (!a.notice.empty()) art.centered(HudArt::Medium, 12, {art.width() / 2, 832}, a.notice, {});
+        return;
+    }
     constexpr float kWide = 250, kHigh = 25, kInside = 7;
     const ImVec2 at{art.width() / 2 - kWide / 2, 820};
     art.rect(at, {kWide, kHigh}, {.1128f, .1128f, .1128f, .25f});

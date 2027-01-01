@@ -4,6 +4,7 @@
 #pragma once
 #include "game/player/movement.h"
 #include "game/weapons/weapon_stats.h"
+#include <algorithm>
 #include <array>
 #include <memory>
 #include <string>
@@ -23,6 +24,7 @@ struct AbilityInput {
     bool leaves = false;  // a weapon was asked for
     Vec3 eye, look{1, 0, 0};
     Command moves;  // what the feet were asked to do
+    float missing = 0;  // health, without the armor, that the player lost
 };
 
 // What sight does not go through, and bullets do.
@@ -74,6 +76,15 @@ public:
     virtual void push(Command& c, const Player& player, const World& world, float dt) const = 0;
     virtual void step(const AbilityInput& in, const Player& player, const World& world, float dt) = 0;  // after it
     virtual void killed(bool byAbility) = 0;
+    virtual void fell(const Vec3&) {}  // one of the enemies the player killed, and the middle of its body
+    virtual void hurt() {}  // the player was hit
+    // What is left of a hit for the life and the armor. That the extra life goes first is a choice of ours.
+    float absorb(float damage) {
+        hurt();
+        const float takes = std::min(extra, damage);
+        extra -= takes;
+        return damage - takes;
+    }
     virtual bool takesHands() const = 0;  // the weapon is away
     virtual bool blocksWeapons() const = 0;  // and cannot be asked for
     virtual float weaponFactor() const { return 1; }  // of the speed, while it takes the hands
@@ -83,6 +94,13 @@ public:
     struct Points { int now = 0, most = 0; bool active = false; } ultimate;
     struct Kills { int now = 0, needed = 0; AbilityKey key = AbilityE; } recharge;  // of the ability that comes back with kills; needed 0: none
     struct Timer { float left = 0, whole = 0; const char* text = ""; } timer;  // of the bar over the abilities; whole 0: none
+    struct Notice { const char* text = ""; float left = 0; } notice;  // why nothing happened, and for how many seconds it still shows
+    float mends = 0;  // health given since it was last read; whoever reads it empties it
+    float extra = 0;  // life over the most
+    bool untouchable = false, unseen = false;  // nothing hurts the player; the bots do not see who plays
+    // Times the fire rate and how fast the aim recovers, and times how long taking a weapon out and reloading take.
+    struct Stim { float fires = 1, settles = 1, equips = 1, reloads = 1; } stim;
+    std::vector<Vec3> glares;  // who looks at one of these sees only what is near
     float turning = 0;  // from 0, looking straight ahead, to 1, turning: the air sounds different
     AbilityKey counts = AbilityX;  // what is in the hands, while there is ammo
     int ammo = -1, magazine = 0;  // of it; -1: nothing that is counted

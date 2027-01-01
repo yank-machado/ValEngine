@@ -174,7 +174,7 @@ int App::surfaceUnder(const Vec3& feet, int otherwise) const {
 
 void App::playSteps(const MovementSettings& mov) {
     const Foot foot = footsteps.step(previousPlayer, player, mov, kStep);
-    if (foot == Foot::None || !alive) return;
+    if (foot == Foot::None || !alive || (usesAbilities() && abilities->untouchable)) return;
     groundSurface = surfaceUnder(player.pos, groundSurface);
     if (hasSound) surfaceSounds.step(sound, foot, groundSurface, hand == 2 ? kKnife : weapon.name());
 }

@@ -18,6 +18,9 @@ void App::pollAbilities() {
         abilityView.forget();
         abilities = kitOf(agentInUse);
         abilitiesError.clear();
+        weapon.stim = knife.stim = {};
+        bots.glares.clear();
+        bots.unseen = false;
         if (std::exchange(abilityTook, false)) (hand == 2 ? knife : weapon).unholster();
     }
     if (readings.poll(GameData::Abilities, time) == 2) abilitiesError = "could not be read from the game";
@@ -67,10 +70,12 @@ void App::stepAbilities(const Command& c) {
     in.look = {std::cos(yaw) * std::cos(pitch), std::sin(yaw) * std::cos(pitch), std::sin(pitch)};
     in.moves = c;
     abilities->endless = settings.endlessAbilities > 0;
+    if (alive) in.missing = std::max(0.f, 100 - lifeAndArmor().health);
     const bool wasQuick = abilities->blocksWeapons();
     abilities->step(in, player, level.world(), kStep);
     for (const SmokeCloud& s : abilities->clouds)
         if (s.left() > 0) level.veils().push_back({s.center, s.radius()});
+    applyAbilities();
     const bool takes = abilities->takesHands();
     if (takes == std::exchange(abilityTook, takes)) return;
     if (takes) {
@@ -79,6 +84,19 @@ void App::stepAbilities(const Command& c) {
         return;
     }
     (hand == 2 ? knife : weapon).unholster(wasQuick ? Weapon::Draw::Quick : Weapon::Draw::Normal);
+}
+
+// What they do to the life, to the weapons and to what the bots see.
+void App::applyAbilities() {
+    if (life >= kFullLife) mended = 0;
+    if (const float mends = std::exchange(abilities->mends, 0.f); alive && mends > 0) {
+        life += mends;
+        mended += mends;
+    }
+    const AbilityKit::Stim& s = abilities->stim;
+    weapon.stim = knife.stim = {s.fires, s.settles, s.equips, s.reloads};
+    bots.glares = abilities->glares;
+    bots.unseen = abilities->unseen;
 }
 
 // What was thrown in the last steps, and what is seen and heard of everything.
@@ -156,5 +174,6 @@ void App::hudAbilities() {
     h.killsNeeded = a.recharge.needed;
     h.left = a.timer.whole > 0 ? a.timer.left / a.timer.whole : -1;
     h.leftText = a.timer.text;
+    if (a.notice.left > 0) h.notice = a.notice.text;
     gameHud.drawAbilities(h);
 }

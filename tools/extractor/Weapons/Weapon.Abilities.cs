@@ -16,17 +16,18 @@ sealed partial class Weapon {
     enum From { Self, Place, Thrown }
     sealed record AbilityEvent(string Name, string Clip = "", string[]? Starts = null, string[]? Stops = null, From From = From.Self,
         string[]? Ends = null);
-    // Point: "Camera", "Ground" (the feet), "Held" (where it leaves the hands); World: where the event says, and Ends turns it off
+    // Point: "Camera", "Ground" (the feet), "Held" (where it leaves the hands), "Hand:" and a bone of the arms; World: where the event says, and Ends turns it off
     sealed record AbilityEffect(string Action, string File, string Point = "Camera", float Ahead = 0, float Scale = 1, bool World = false);
     // from the EffectAbilityVOComponent of the ability, or from the voice component of the character
     sealed record AbilityLine(string Sound, string[] Events, int Priority, float Delay = 0, float Patience = 0);
-    sealed record AbilitySet(string Held, string Alone, int Many, AbilityClip[] Clips, AbilityEvent[] Events, AbilityEffect[] Effects, (string Name, string Equippable)[] Sways, string Tracer,
+    // Held, Alone and Tracer: null for who holds no thing of its own and throws nothing that leaves a trail
+    sealed record AbilitySet(string? Held, string? Alone, int Many, AbilityClip[] Clips, AbilityEvent[] Events, AbilityEffect[] Effects, (string Name, string Equippable)[] Sways, string? Tracer,
         AbilityLine[] Lines);
 
     // The arms seen in first person, with any weapon and with the spike.
     const string AgentArms = "/Game/Characters/Wushu/S0/1P/Models/FP_Wushu_S0_Skelmesh";
     // The agents that have them, by the name of their files, and the file each one goes to: the one its kit names in the application.
-    static readonly (string Agent, string File, Func<AbilitySet> Make)[] AbilitySets = [("Wushu", "Jett.abilities", Jett)];
+    static readonly (string Agent, string File, Func<AbilitySet> Make)[] AbilitySets = [("Wushu", "Jett.abilities", Jett), ("Vampire", "Reyna.abilities", Reyna)];
     public static IEnumerable<(string Agent, string File)> AgentsWithAbilities => AbilitySets.Select(s => (s.Agent, s.File));
 
     static AbilitySet Jett() {
@@ -101,6 +102,56 @@ sealed partial class Weapon {
             new("Play_VO_Wushu_UltReady", ["ultimate.ready"], 1, 0, 15),
         ]);
     }
+
+    static AbilitySet Reyna() {
+        const string root = "/Game/Characters/Vampire/S0/";
+        string Fp(string folder, string clip) => $"{root}{folder}/1P/Anims/FP_Vampire_S0_{clip}";
+        string S(string name) => "Play_Vampire_" + name;
+        string R(string name) => "Play_ResetCarry_" + name;
+        AbilityEffect Seen(string action, string particle, string point = "Camera", bool world = false) => new(action, ParticleNamed(particle), point, World: world);
+        return new(null, null, 0,
+        [
+            new("leer", Fp("Ability_4", "4_Equip_Montage")), new("leer.hold", Fp("Ability_4", "4_Idle_Pose"), Repeats: true),
+            new("leer.idle", Fp("Ability_4", "4_Idle"), Repeats: true), new("leer.run", Fp("Ability_4", "4_Run"), Repeats: true),
+            new("leer.walk", Fp("Ability_4", "4_Walk"), Repeats: true), new("leer.jump", Fp("Ability_4", "4_Jump")),
+            new("leer.jumpland", Fp("Ability_4", "4_Jump_Land")),
+            new("throw", Fp("Ability_4", "4_Cast_Montage")), new("devour", Fp("Ability_Q", "Q_Activate_Montage")),
+            new("dismiss", Fp("Ability_E", "E_Escape_Activate_Montage")), new("dismiss.unseen", Fp("Ability_E", "E_Escape_Invisible_Montage")),
+            new("dismiss.end", Fp("Ability_E", "E_Escape_End_Montage")), new("empress", Fp("Ability_X", "X_Steroid_Cast_Montage")),
+        ],
+        [
+            new("leer", "leer", [S("Nearsight_Equip")]), new("leer.away", "", null, [S("Nearsight_Equip")], Ends: ["leer"]),
+            new("leer.throw", "throw", [S("Nearsight_Cast")], [S("Nearsight_Equip")], Ends: ["leer"]),
+            new("leer.fly", "", [S("Nearsight_Projectile")], From: From.Thrown),
+            new("leer.form", "", [S("Nearsight_EyeForm_Enhanced")], [S("Nearsight_Projectile")], From.Place, ["leer.fly"]),
+            new("leer.gone", "", null, [S("Nearsight_EyeForm_Enhanced")], From.Place, ["leer.form"]),
+            new("orb", "", From: From.Place), new("orb.gone", "", From: From.Place, Ends: ["orb", "devour.orb"]),
+            new("orb.spent", "", From: From.Place, Ends: ["orb", "devour.orb"]), new("devour.orb", "", From: From.Place),
+            new("devour", "devour", [R("AbilQ_Cast"), R("AbilQ_ChannelLoop")]),
+            new("devour.end", "", [R("AbilQ_End")], [R("AbilQ_ChannelLoop")], Ends: ["devour"]),
+            new("dismiss", "dismiss", [R("AbilE_Cast"), R("AbilE_Active")]), new("dismiss.unseen", "dismiss.unseen", [R("AbilE_Cast"), R("AbilE_Active")]),
+            new("dismiss.end", "dismiss.end", [R("AbilE_Deactivate")], [R("AbilE_Active")], Ends: ["dismiss"]),
+            new("dismiss.unseen.end", "dismiss.end", [R("AbilE_Deactivate")], [R("AbilE_Active")], Ends: ["dismiss.unseen"]),
+            new("empress", "empress", [S("AbilX_Cast")]), new("empress.end", "", [S("AbilX_Fade")], Ends: ["empress"]),
+        ],
+        [
+            Seen("leer", "Vampire_C_Orb", "Hand:L_WeaponPointSocket"), Seen("leer.throw", "Vampire_C_Cast"),
+            Seen("leer.fly", "Vampire_C_Orb_Projectile", world: true), Seen("leer.form", "Vampire_C_Orb_Birth", world: true),
+            Seen("leer.gone", "Vampire_C_Orb_Death", world: true),
+            Seen("orb", "Vampire_Corpse_Orb", world: true), Seen("orb.gone", "Vampire_Corpse_Orb_Outro", world: true),
+            Seen("orb.spent", "Vampire_Q_Corpse_Orb_Death", world: true), Seen("devour.orb", "Vampire_Q_OrbActivate", world: true),
+            Seen("devour", "Vampire_Q_Hud"), Seen("devour", "Vampire_Q_EnergySpring", "Hand:L_Twist1"),
+            Seen("dismiss", "Vampire_E_Hud"), Seen("dismiss", "Vampire_E_Active_screen"),
+            Seen("dismiss.unseen", "Vampire_E+X_Hud"), Seen("dismiss.unseen", "Vampire_E+X_Active_screen"),
+            Seen("empress", "Vampire_X_Active_Sparks"),
+        ], [("leer", root + "Ability_4/Ability_Vampire_4_NearsightAoE")], null,
+        [
+            // the tables of the game have their names changed: the one of the C is called E. Nothing there asks for the one of the common Dismiss
+            new("Play_VO_Vampire_AbilityECast", ["leer.throw"], 1), new("Play_VO_Vampire_AbilityQCast", ["devour"], 1, .1f),
+            new("Play_VO_Vampire_ULT_AbilityCCast_Ult", ["dismiss.unseen.end"], 1, .1f),
+            new("Play_VO_Vampire_ULT_AbilityXCast", ["empress"], 4, .1f), new("Play_VO_Vampire_UltReady", ["ultimate.ready"], 1, 0, 15),
+        ]);
+    }
     // written by its name alone: looked for in the effects of the agent
     static string ParticleNamed(string name) => "?" + name;
 
@@ -110,8 +161,15 @@ sealed partial class Weapon {
         using var body = new MemoryStream();
         using var w = new BinaryWriter(body);
         var arms = Open(AgentArms);
-        var held = Open(set.Held);  // only bones: each thing in the hands is the same model, on its own one
+        var held = set.Held == null ? null : Open(set.Held);  // only bones: each thing in the hands is the same model, on its own one
         foreach (var m in new[] { arms, held }) {
+            if (m == null) {
+                w.Write(1);
+                Text(w, "Root");
+                w.Write(-1);
+                Write(w, new Pose(System.Numerics.Quaternion.Identity, System.Numerics.Vector3.Zero, System.Numerics.Vector3.One));
+                continue;
+            }
             w.Write(m.Bones.Length);
             for (var i = 0; i < m.Bones.Length; i++) {
                 Text(w, m.Bones[i]);
@@ -140,7 +198,7 @@ sealed partial class Weapon {
             w.Write(c.Repeats ? 1 : 0);
             WriteClip(w, SequenceAt(c.Arms), [arms]);
             w.Write(c.Held == null ? 0 : 1);
-            if (c.Held != null) WriteClip(w, SequenceAt(c.Held), [held]);
+            if (c.Held != null) WriteClip(w, SequenceAt(c.Held), [held!]);
         }
         var sounds = set.Events.SelectMany(e => (e.Starts ?? []).Concat(e.Stops ?? [])).Distinct().ToArray();
         w.Write(set.Events.Length);
@@ -171,7 +229,8 @@ sealed partial class Weapon {
             foreach (var k in Enumerable.Range(0, e.World ? InWorld : 1))
                 part.Newer(e.World ? $"{e.Action}@{k}" : e.Action, file, e.Point, [e.Ahead, 0, 0], [0, 0, 0, 1], [e.Scale, e.Scale, e.Scale], 0, 0);
         }
-        if (Tracers.Read(Stats.Inheritance(Stats.Standard(game, set.Tracer))) is {} tracer) {
+        if (set.Tracer == null) {
+        } else if (Tracers.Read(Stats.Inheritance(Stats.Standard(game, set.Tracer))) is {} tracer) {
             Log.Step("Tracer", tracer.ToString() + " " + string.Join(" ", tracer.Effects));
             part.Trace(Names.Tracer, tracer);
         } else Log.Step("Notice", "tracer without a beam: " + set.Tracer);
