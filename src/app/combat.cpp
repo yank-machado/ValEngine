@@ -31,7 +31,7 @@ void App::startBots() {
     pool.init(renderer.dev(), dataFolder / L"agents", test.on ? 7u : std::random_device{}());
     pool.step({}, mode->botRules(settings, true).living, test.on);
     // the first time, or after a new agent came to the game
-    if (!test.on && pool.known() < std::max<size_t>(1, agents.size())) readingAgents = agentsReader.init({"agents", textOf(dataFolder)});
+    if (!test.on && pool.known() < std::max<size_t>(1, agents.size())) readings.start(GameData::Agents);
 }
 
 // In tests the bots only appear when asked for.

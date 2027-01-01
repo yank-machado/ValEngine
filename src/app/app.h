@@ -3,6 +3,7 @@
 #pragma once
 #include "app/drills/drill_editor.h"
 #include "app/frame_clock.h"
+#include "app/game_data.h"
 #include "app/game_hud/game_hud.h"
 #include "app/menu/menu_kit.h"
 #include "app/menu/skin_pictures.h"
@@ -107,7 +108,6 @@ private:
     std::filesystem::path weaponFile(const std::string& name) const { return dataFolder / (name + ".weapon"); }
     friend class Setup;
     bool setup();  // setup.cpp
-    std::string reading() const;  // what is still being read; empty: nothing
     std::string readingLine() const;  // the two things that may be going on, as the screen says them
     void drawReading();
     static bool isCurrent(const std::filesystem::path& file, const char* version = "TRAm");  // false for a file of another version
@@ -370,6 +370,7 @@ private:
     const std::filesystem::path dataFolder;
     GameReader reader;
     GameReader& extractor;
+    Readings readings;  // the rest of what is read while one plays
     Progress& extraction;
     int& extracting;
     Refresher& refresher;
@@ -412,8 +413,6 @@ private:
     // Knife: a weapon of its own, always loaded, to draw instantly. The file is read from the game once, in the background.
     Weapon knife;
     std::string knifeError;
-    GameReader knifeReader;
-    bool readingKnife = false;
     Vec3 knifeEye, knifeDir;
 
     // Bots: the file also lives next to the map. They spawn at points where one can stand, reached from the player's spawn.
@@ -428,17 +427,12 @@ private:
     std::string bulletLog;  // what each bullet of a test went through
     std::string impactsError;
     const std::filesystem::path impactsFile;
-    GameReader impactsReader;
-    bool readingImpacts = false;
-    GameReader skyReader;  // of the skins map
-    bool readingSky = false, skyRead = false;
+    bool skyRead = false;  // of the skins map
 
     // The spike of the drills that have one, and the player defusing it.
     SpikeView spikeView;
     std::string spikeError;
     const std::filesystem::path spikeFile;
-    GameReader spikeReader;
-    bool readingSpike = false;
     struct Defuse {
         float since = -1, leaves = -1;  // seconds since it began and since it was let go; below 0: no
     } defuse;
@@ -448,37 +442,30 @@ private:
     AbilityView abilityView;
     AbilityInput abilityClicks;  // since the last step
     std::string abilitiesOf, abilitiesError;
-    GameReader abilitiesReader;
-    bool readingAbilities = false, abilityTook = false, abilityKill = false;  // took: the hands; kill: the one being celebrated
+    bool abilityTook = false, abilityKill = false;  // took: the hands; kill: the one being celebrated
 
     // Steps of the agent in use and bullets on walls, by the material.
     SurfaceSounds surfaceSounds;
     Footsteps footsteps;
     int groundSurface = 1;  // of the last ground stepped on
     const std::filesystem::path surfacesFolder;
-    GameReader surfacesReader;
-    bool readingSurfaces = false;
 
     // The announcer and the voices of the agents.
     Narration narration;
     Narrator narrator;
-    GameReader voicesReader;
     bool narrated = false, toldWin = false;  // narrated: in the last frame
-    bool readingVoices = false, voicesAsked = false, waitsToStart = true;  // waitsToStart: the round that is about to begin has no line yet
+    bool voicesAsked = false, waitsToStart = true;  // waitsToStart: the round that is about to begin has no line yet
 
     // Stats of the 20 weapons, for the shop's price and damage table: read from the game once.
     const std::filesystem::path statsFile;
     std::map<std::string, WeaponStats> statsOf;
-    GameReader statsReader;
-    bool readingStats = false;
 
     // Kill banners: those of all collections are read once, in the background. For a skin not in the list yet (weapon read
     // later), only the list is rebuilt.
     KillBanner banner;
     std::string bannerError;
     const std::filesystem::path bannersFolder;
-    GameReader bannerReader;
-    bool readingBanners = false, readingSkull = false, listRebuilt = false;
+    bool readingSkull = false, listRebuilt = false;
 
     // The HUD of the game: its drawings and fonts are read once.
     GameHud gameHud;
@@ -486,8 +473,6 @@ private:
     bool roundEnded = false;  // the end of this round was already heard
     std::string hudError;
     const std::filesystem::path hudFile;
-    GameReader hudReader;
-    bool readingHud = false;
 
     // The chat. What was already told is kept, to tell only what changes.
     ChatLog chat;
@@ -512,12 +497,8 @@ private:
 
     // First person hands of the agents: a look of its own, the same for every weapon and knife.
     const std::filesystem::path handsFolder;
-    GameReader handsReader;
-    GameReader agentsReader;  // whole bodies, for the bots
-    bool readingAgents = false;
     void pollAgents();
     Scoreboard scoreboard;
-    bool readingHands = false;
     std::vector<Agent> agents;
     std::string agentInUse = "Wushu", agentLoading;  // Wushu: the name Jett has in the files
     std::future<std::shared_ptr<const Hands>> handsLoad;

@@ -9,18 +9,21 @@ Setup::Setup(const std::filesystem::path& data) : data_(data) {
         const std::wstring log = L"setup" + std::to_wstring(jobs.size() + 1) + L".log";
         jobs.push_back({name, "", std::move(args), parts, 0, Waiting, std::make_unique<GameReader>(data, log.c_str())});
     };
-    const auto file = [&](const char* name) { return textOf(data / name); };
-    if (!App::isCurrent(data / "Game.hud", HudArt::kVersion)) add("Interface", {"hud", file("Game.hud")});
-    if (!App::isCurrent(data / "Ascent.map", kMapVersion)) add("Ascent", {"map", "Ascent", file("Ascent.map")});
-    if (!App::isCurrent(data / "Sky.map", kMapVersion)) add("Sky", {"sky", file("Sky.map")});
+    const auto need = [&](const char* name, GameData what) {
+        if (!hasCurrent(data, what)) add(name, commandOf(data, what));
+    };
+    need("Interface", GameData::Hud);
+    need("Ascent", GameData::Ascent);
+    need("Sky", GameData::Sky);
     std::error_code e;
-    bool pictures = App::isCurrent(SkinPictures::file(data / "icons", App::kKnife), SkinPictures::kVersion);
-    for (const auto& w : catalog()) pictures = pictures && App::isCurrent(SkinPictures::file(data / "icons", w.name), SkinPictures::kVersion);
-    pictures = pictures && App::isCurrent(SkinPictures::file(data / "icons", SkinPictures::kWallpapers), SkinPictures::kVersion);
-    if (!pictures) add("Collection", {"icons", textOf(data)});
-    if (!App::isCurrent(data / "Bot.bot", BotRenderer::kVersion)) add("Bots", {"bot", file("Bot.bot")});
-    if (!App::isCurrent(data / "Spike.spike", SpikeView::kVersion)) add("Spike", {"spike", file("Spike.spike")});
-    if (!App::isCurrent(data / "Jett.abilities", AbilityView::kVersion)) add("Abilities", {"abilities", "Wushu", file("Jett.abilities")});
+    const std::filesystem::path icons = dataPath(data, GameData::Icons);
+    bool pictures = hasVersion(SkinPictures::file(icons, App::kKnife), SkinPictures::kVersion);
+    for (const auto& w : catalog()) pictures = pictures && hasVersion(SkinPictures::file(icons, w.name), SkinPictures::kVersion);
+    pictures = pictures && hasVersion(SkinPictures::file(icons, SkinPictures::kWallpapers), SkinPictures::kVersion);
+    if (!pictures) add("Collection", commandOf(data, GameData::Icons));
+    need("Bots", GameData::Bot);
+    need("Spike", GameData::Spike);
+    need("Abilities", GameData::Abilities);
     // in groups, because each reader takes one weapon at a time
     struct Group {
         const char* name;
@@ -174,18 +177,8 @@ bool App::setup() {
 }
 
 // What is still being read while one plays, so that nobody wonders why something is missing.
-std::string App::reading() const {
-    std::string all;
-    const std::pair<bool, const char*> what[] = {{readingHud, "interface"}, {readingKnife, "knife"}, {readingHands, "hands"}, {readingAgents, "agents"},
-        {readingImpacts, "bullet marks"}, {readingSurfaces, "steps"}, {readingVoices, "voices"}, {readingBanners, "kill banners"},
-        {readingStats, "weapon numbers"}, {readingSky, "sky"}};
-    for (const auto& [on, name] : what)
-        if (on) all += (all.empty() ? "" : ", ") + std::string(name);
-    return all;
-}
-
 std::string App::readingLine() const {
-    const std::string all = reading(), again = refresher.news();
+    const std::string all = readings.names(), again = refresher.news();
     return !all.empty() ? "Still reading from your VALORANT: " + all : !again.empty() ? "Updating what comes from your VALORANT: " + again : "";
 }
 

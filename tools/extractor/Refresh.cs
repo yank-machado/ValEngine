@@ -29,24 +29,16 @@ static class Refresh {
 
     static int One(DefaultFileProvider p, string data, string file, string name) {
         var stem = Path.GetFileNameWithoutExtension(file);
+        if (DataFiles.Singles.FirstOrDefault(s => s.Name == name) is {} single) return single.Read(p, file);
         switch (name) {
-            case "Game.hud": return Hud.Read(p, file);
-            case "Sky.map": new Map(p, "Ascent").ConvertSky(file); return 0;
-            case "Bot.bot": new Weapon(p).Bot(file); return 0;
-            case "Spike.spike": new Weapon(p).Spike(file); return 0;
-            case "Impacts.fx": new Weapon(p).Impacts(file); return 0;
-            case "Jett.abilities": new Weapon(p).Abilities("Wushu", file); return 0;
-            case "WeaponStats.txt": return Stats.Table(p, file);
             case "surfaces/list.txt": return Weapon.Surfaces(p, data);
             case "banners/list.txt":
                 KillBanners.Again = true;
                 return KillBanners.Everything(p, data, null);
         }
-        switch (name.Split('/')[0]) {
-            case "hands": return Weapon.Hands(p, data, stem, true);
-            case "agents": return Weapon.AgentBodies(p, data, stem, true);
-            case "voices": return Weapon.Voices(p, data, stem, true);
-            case "icons": return Icons.Everything(p, data, stem);
+        var folder = name.Split('/')[0];
+        if (DataFiles.Folders.FirstOrDefault(f => f.Name == folder) is {} many) return many.Read(p, data, stem, true);
+        switch (folder) {
             case "skins":
                 var l = Directory.GetFiles(data, "*.skins").SelectMany(File.ReadAllLines).Select(x => x.Split('\t'))
                     .FirstOrDefault(x => x.Length == 3 && x[1].EndsWith("/" + stem)) ?? throw new InvalidDataException("this skin is in no list");

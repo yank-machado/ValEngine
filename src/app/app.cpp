@@ -21,16 +21,11 @@ static Refresher& refresherOf(Program& p, const std::filesystem::path& data) {
 
 App::App(Options o, Program& p)
     : options(std::move(o)), test(options.test), program(p), renderer(p.renderer), dataFolder(std::filesystem::path(options.map).parent_path()),
-      reader(dataFolder), extractor(extractorOf(p, dataFolder)), extraction(p.extraction), extracting(p.extracting), refresher(refresherOf(p, dataFolder)), knifeReader(dataFolder, L"knife.log"),
-      impactsFile(dataFolder / L"Impacts.fx"), impactsReader(dataFolder, L"impacts.log"), spikeFile(dataFolder / L"Spike.spike"), spikeReader(dataFolder, L"spike.log"),
-      abilitiesReader(dataFolder, L"abilities.log"),
-      surfacesFolder(dataFolder / L"surfaces"), surfacesReader(dataFolder, L"surfaces.log"),
-      narrator(dataFolder / L"voices"), voicesReader(dataFolder, L"voices.log"),
-      skyReader(dataFolder, L"sky.log"),
-      statsFile(dataFolder / L"WeaponStats.txt"), statsReader(dataFolder, L"stats.log"), bannersFolder(dataFolder / L"banners"),
-      bannerReader(dataFolder, L"banners.log"), hudFile(dataFolder / L"Game.hud"), hudReader(dataFolder, L"hud.log"),
-      handsFolder(dataFolder / L"hands"), handsReader(dataFolder, L"hands.log"),
-      agentsReader(dataFolder, L"agents.log") {}
+      reader(dataFolder), extractor(extractorOf(p, dataFolder)), readings(dataFolder), extraction(p.extraction), extracting(p.extracting),
+      refresher(refresherOf(p, dataFolder)), impactsFile(dataPath(dataFolder, GameData::Impacts)), spikeFile(dataPath(dataFolder, GameData::Spike)),
+      surfacesFolder(dataPath(dataFolder, GameData::Surfaces)), narrator(dataPath(dataFolder, GameData::Voices)),
+      statsFile(dataPath(dataFolder, GameData::Stats)), bannersFolder(dataPath(dataFolder, GameData::Banners)), hudFile(dataPath(dataFolder, GameData::Hud)),
+      handsFolder(dataPath(dataFolder, GameData::Hands)) {}
 
 void App::message(const std::string& text, const char* title, UINT icon) const {
     if (!test.on) MessageBoxA(window, text.c_str(), title, icon);
@@ -57,13 +52,13 @@ int App::run(HINSTANCE instance) {
     keepShaders(dataFolder / L"shaders");
     if (!openWindow(instance)) return 1;
     showScreen();
-    if (isCurrent(hudFile, HudArt::kVersion)) loadHud();
+    if (hasCurrent(dataFolder, GameData::Hud)) loadHud();
     buildLevel(level, options.map);
     if (!setup()) {
         close();
         return 0;
     }
-    if (!gameHud.art.ready() && isCurrent(hudFile, HudArt::kVersion)) loadHud();
+    if (!gameHud.art.ready() && hasCurrent(dataFolder, GameData::Hud)) loadHud();
     hasSound = sound.init(soundError);
     bool isOpen = false;
     whileLoading({[&] { isOpen = loadLevel(); }, [&] { startGear(); }});
@@ -183,7 +178,7 @@ void App::startGear() {
     startKnife();
     startHands();
     loadingDone = loadingDone + .15f;
-    if (hasWeapons && isCurrent(impactsFile, "TRIA")) impactsRead = impacts.init(renderer, impactsFile.wstring(), impactsError);
+    if (hasWeapons && hasCurrent(dataFolder, GameData::Impacts)) impactsRead = impacts.init(renderer, impactsFile.wstring(), impactsError);
     if (!level.isMenu) readBots();
     loadingDone = loadingDone + .2f;
 }
@@ -222,7 +217,7 @@ void App::openBackdrop() {
     std::string error;
     if (!loadLevelFile(level, error) || !scene.init(renderer, level.map, error)) {
         level.hasMap = false;
-        if (!skyRead) readingSky = skyReader.init({"sky", textOf(level.file)});
+        if (!skyRead) readings.startWith(GameData::Sky, {infoOf(GameData::Sky).command, textOf(level.file)});
     }
     dropDrawnMap();
 }

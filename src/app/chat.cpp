@@ -92,18 +92,8 @@ void App::chatReaders() {
             j = {};
         }
     };
-    follow("hud", readingHud, hudReader, "the interface");
-    follow("knife", readingKnife, knifeReader, "the knife");
-    follow("hands", readingHands, handsReader, "the hands");
-    follow("agents", readingAgents, agentsReader, "the agents");
-    follow("impacts", readingImpacts, impactsReader, "the bullet marks");
-    follow("surfaces", readingSurfaces, surfacesReader, "the steps");
-    follow("voices", readingVoices, voicesReader, "the voices");
-    follow("banners", readingBanners, bannerReader, "the kill banners");
-    follow("stats", readingStats, statsReader, "the weapon numbers");
-    follow("sky", readingSky, skyReader, "the sky");
-    follow("spike", readingSpike, spikeReader, "the spike");
-    follow("abilities", readingAbilities, abilitiesReader, "the abilities");
+    for (size_t i = 0; i < size_t(GameData::Count); i++)
+        if (const GameData what = GameData(i); infoOf(what).told) follow(infoOf(what).file, readings.isReading(what), readings.reader(what), infoOf(what).told);
     follow("skin", request.reading, reader, request.skinName.empty() ? "the " + request.weapon : request.skinName + " (" + request.weapon + ")");
 
     // what an update changed
