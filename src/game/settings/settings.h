@@ -2,6 +2,7 @@
 #include "game/ui/crosshair.h"
 #include "game/player/movement.h"
 #include "game/settings/keys.h"
+#include "game/training/key_tap.h"
 #include <string>
 
 inline constexpr size_t kMaxCrosshairs = 15;
@@ -43,6 +44,12 @@ struct Settings {
     float pixelOpenings = 0, pixelMarks = 1;  // over the map: where angles open, and what the player marked
     float recordLog = 1, shotReport = 0;  // the detailed log of the training (docs/TRAINING_LOG.md); the last shots explained on the screen
     float hordeApproach = 0, hordeCount = 5, hordeShoot = 0;  // the horde: see Approach; enemies at the same time; 1: they shoot too
+    // the taps that help with a shot, only inside the engine: see TapOn; in ms. The holds are the best for the Vandal (tap_lab.h)
+    float counterTap = 0, counterDelay = 0, counterHold = 95;
+    float crouchTap = 0, crouchDelay = 0, crouchHold = 700;
+    ShotTaps taps() const {
+        return {{TapOn(int(counterTap)), counterDelay / 1000, counterHold / 1000}, {TapOn(int(crouchTap)), crouchDelay / 1000, crouchHold / 1000}};
+    }
     float outline = 1, outlineColor = 0;  // see BotHighlight
     // only for the tests: bots that appear around the player on an open map; see BotsMode
     float botsEnabled = 0, botsCount = 3, botsMode = 0;

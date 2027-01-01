@@ -55,6 +55,12 @@ template <class F> static void fields(Settings& a, F f) {
     f("pixel_marks", a.pixelMarks, 0.f, 1.f);
     f("record_log", a.recordLog, 0.f, 1.f);
     f("shot_report", a.shotReport, 0.f, 1.f);
+    f("counter_tap", a.counterTap, 0.f, 2.f);
+    f("counter_delay_ms", a.counterDelay, 0.f, 200.f);
+    f("counter_hold_ms", a.counterHold, 1.f, 300.f);
+    f("crouch_tap", a.crouchTap, 0.f, 2.f);
+    f("crouch_delay_ms", a.crouchDelay, 0.f, 500.f);
+    f("crouch_hold_ms", a.crouchHold, 1.f, 3000.f);
     f("outline", a.outline, 0.f, 1.f);
     f("outline_color", a.outlineColor, 0.f, 2.f);
     f("bots_shoot", a.botsShoot, 0.f, 1.f);

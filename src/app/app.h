@@ -12,6 +12,7 @@
 #include "app/menu/settings_tabs.h"
 #include "app/menu/showcase.h"
 #include "app/menu/skin_pictures.h"
+#include "app/menu/tap_page.h"
 #include "app/menu/training_page.h"
 #include "app/options.h"
 #include "app/pixels.h"
@@ -526,6 +527,8 @@ private:
     CrosshairTab crosshairTab{kit, settings};
     SkinPictures pictures;
     TrainingPage trainingCharts{kit};
+    TapPage tapPage{kit, settings};
+    TapKeys taps;
     int page = MatchPage;
     std::array<int, kPages> subpage{};
     struct Shelf {

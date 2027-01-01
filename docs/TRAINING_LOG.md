@@ -15,7 +15,7 @@ next life in the same place has another `id`. `null` is what does not apply or w
 
 | `type` | When | Fields |
 | --- | --- | --- |
-| `session` | first line | `version` (1), `when`, `app`, `map` (its file), `place` (as in `training.txt`), `level` (difficulty), `drill`, `bots_shoot`, `bots_armor`, `ammo` (0 endless magazine, 1 endless reserve, 2 as in a match), `sens`, `ads_sens`, `scope_sens`, `degrees_per_count` (at the hip), `fov` (horizontal, at the hip), `resolution` `[w, h]`, `fps_limit` (0: none), `step_hz` (of the movement) |
+| `session` | first line | `version` (1), `when`, `app`, `map` (its file), `place` (as in `training.txt`), `level` (difficulty), `drill`, `bots_shoot`, `bots_armor`, `ammo` (0 endless magazine, 1 endless reserve, 2 as in a match), `sens`, `ads_sens`, `scope_sens`, `degrees_per_count` (at the hip), `fov` (horizontal, at the hip), `resolution` `[w, h]`, `fps_limit` (0: none), `step_hz` (of the movement), `counter_tap` and `crouch_tap` `[when, wait, hold]` (0 off, 1 on release, 2 on press; ms): sessions with a tap on are not compared with the others |
 | `restart` | the drill or the match starts again | |
 | `round` | a round ends | `won`, `text` |
 | `pause` | the game stopped and came back (menu, another window) | `seconds`; `t` is when it stopped |
