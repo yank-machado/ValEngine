@@ -16,7 +16,7 @@ void App::pollVoices() {
     if (std::exchange(voicesAsked, true)) return;
     const auto current = [&](const std::string& who) { return isCurrent(Narrator::fileOf(dataFolder / L"voices", who), Narrator::kVersion); };
     if (!current(Narrator::kAnnouncer) || !std::all_of(agents.begin(), agents.end(), [&](const Agent& a) { return current(a.file); }))
-        readingVoices = voicesReader.init({"voices", textOf(dataFolder), agentInUse});
+        readings.start(GameData::Voices, {agentInUse});
 }
 
 void App::narrate() {

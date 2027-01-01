@@ -49,10 +49,8 @@ if (args[0] == "setup") {
 }
 if (args[0] == "refresh") return Refresh.Files(p, args[1], args.Skip(2));
 if (args[0] == "air") new Map(p, args[1]).ConvertAir(args[2]);
-if (args[0] == "sky") {
-    new Map(p, "Ascent").ConvertSky(args[1]);
-    return Keep(args[1]);
-}
+if (DataFiles.Singles.FirstOrDefault(s => s.Command == args[0]) is {} single) return Keep(args[1], single.Read(p, args[1]));
+if (DataFiles.Folders.FirstOrDefault(f => f.Name == args[0]) is {} many) return many.Read(p, args[1], args.ElementAtOrDefault(2), false);
 if (args[0] == "map") {
     new Map(p, args[1]).ConvertAsset(args[2]);
     return Keep(args[2]);
@@ -66,32 +64,14 @@ if (args[0] == "kill-banners")
     // kill banners of all collections: kill-banners <data folder> [part of the name]
     return args.Length > 2 ? KillBanners.Everything(p, args[1], args[2])
         : Keep(Path.Combine(args[1], "banners", "list.txt"), KillBanners.Everything(p, args[1], null));
-if (args[0] == "hands") return Weapon.Hands(p, args[1], args.ElementAtOrDefault(2));
 if (args[0] == "surfaces") return Keep(Path.Combine(args[1], "surfaces", "list.txt"), Weapon.Surfaces(p, args[1]));
-if (args[0] == "voices") return Weapon.Voices(p, args[1], args.ElementAtOrDefault(2));
-if (args[0] == "agents") return Weapon.AgentBodies(p, args[1], args.ElementAtOrDefault(2));
 if (args[0] == "skull")
     return KillBanners.Skull(p, args[1]);  // only the uncensored drawings of the kill banner: skull <data folder>
 if (args[0] == "weapon") new Weapon(p, args.ElementAtOrDefault(2) ?? "Vandal").ConvertAsset(args[1]);
 if (args[0] == "weapons") ReadWeapons(args[1], args.Skip(2));
-if (args[0] == "bot") {
-    new Weapon(p).Bot(args[1]);
-    return Keep(args[1]);
-}
-if (args[0] == "table") return Keep(args[1], Stats.Table(p, args[1]));  // stats of the 20 weapons, for the weapons panel: table <file>
-if (args[0] == "hud") return Keep(args[1], Hud.Read(p, args[1]));
-if (args[0] == "icons") return Icons.Everything(p, args[1], args.ElementAtOrDefault(2));
-if (args[0] == "spike") {
-    new Weapon(p).Spike(args[1]);
-    return Keep(args[1]);
-}
 if (args[0] == "abilities") {
     new Weapon(p).Abilities(args[1], args[2]);
     return Keep(args[2]);
-}
-if (args[0] == "impacts") {
-    new Weapon(p).Impacts(args[1]);
-    return Keep(args[1]);
 }
 if (args[0] == "skins") new Weapon(p, args.ElementAtOrDefault(2) ?? "Vandal").Catalog(args[1]);
 if (args[0] == "skin") {

@@ -171,7 +171,7 @@ void App::shopStats(const std::string& viewed, ImVec2 at) {
 
     const auto found = statsOf.find(viewed);
     if (found == statsOf.end()) {
-        kit.paragraph(HudArt::Regular, 10, {at.x + 15, at.y + 96}, kDetails - 30, readingStats ? "Reading the damage table from your VALORANT."
+        kit.paragraph(HudArt::Regular, 10, {at.x + 15, at.y + 96}, kDetails - 30, readings.isReading(GameData::Stats) ? "Reading the damage table from your VALORANT."
             : "The damage table could not be read. See stats.log in the data folder.", MenuKit::cream(.7f));
         return;
     }

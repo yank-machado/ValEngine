@@ -12,14 +12,9 @@ SpikeView::Ear App::spikeEar() const {
 
 // Read from the game once, in the background, and from the disk only when a drill has one.
 void App::pollSpike() {
-    if (static double checked = 0; readingSpike && time - checked > .5) {
-        checked = time;
-        const int r = spikeReader.check();
-        if (r) readingSpike = false;
-        if (r == 2) spikeError = "could not be read from the game";
-    }
-    if (spikeView.isReady() || readingSpike || !spikeError.empty() || !hasWeapons || !(spikeHere() || editor)) return;
-    if (!isCurrent(spikeFile, SpikeView::kVersion)) readingSpike = spikeReader.init({"spike", textOf(spikeFile)});
+    if (readings.poll(GameData::Spike, time) == 2) spikeError = "could not be read from the game";
+    if (spikeView.isReady() || readings.isReading(GameData::Spike) || !spikeError.empty() || !hasWeapons || !(spikeHere() || editor)) return;
+    if (!hasCurrent(dataFolder, GameData::Spike)) readings.start(GameData::Spike);
     else if (spikeView.init(renderer, spikeFile, spikeError)) botRenderer.defuser = spikeView.defuser();
 }
 

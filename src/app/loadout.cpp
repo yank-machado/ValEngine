@@ -2,7 +2,6 @@
 #include "app/app.h"
 #include "engine/core/data_versions.h"
 #include "engine/core/safe_file.h"
-#include <cstring>
 #include <random>
 #include <utility>
 
@@ -29,9 +28,7 @@ int App::slotOf(const std::string& n) {
 }
 
 bool App::isCurrent(const std::filesystem::path& p, const char* version) {
-    std::ifstream f(p.c_str(), std::ios::binary);
-    char m[4]{};
-    return f.read(m, 4) && std::memcmp(m, version, 4) == 0;
+    return hasVersion(p, version);
 }
 
 std::vector<Skin>& App::skinsOf(const std::string& n) {
@@ -180,8 +177,8 @@ void App::startKnife() {
         const bool current = isCurrent(weaponFile(kKnife));
         if (current) requestKnife();
         std::error_code e;
-        if (!readingKnife && (!current || !std::filesystem::exists(dataFolder / L"Knife.skins", e)))
-            readingKnife = knifeReader.init({"weapons", textOf(dataFolder), kKnife});
+        if (!readings.isReading(GameData::Knife) && (!current || !std::filesystem::exists(dataFolder / L"Knife.skins", e)))
+            readings.start(GameData::Knife, {kKnife});
     }
     if (test.on && test.weapon == kKnife) {
         knife.receive(sound, knifeError, true);
@@ -198,7 +195,7 @@ void App::startHands() {
         for (const Agent& a : agents)
             if (a.name == test.hands || a.file == test.hands) agentInUse = a.file;
     if (agents.empty() || !isCurrent(handsFile(handsFolder, agentInUse), kHandsVersion)) {
-        readingHands = handsReader.init({"hands", textOf(dataFolder)});
+        readings.start(GameData::Hands);
         return;
     }
     useHands(agentInUse);
@@ -219,21 +216,17 @@ void App::useHands(const std::string& agent) {
 }
 
 void App::pollHands() {
-    if (static double checked = 0; readingHands && isTime(checked, time)) {
-        const int r = handsReader.check();
-        if (r) readingHands = false;
-        if (r == 1) {
-            agents = loadAgents(handsFolder);
-            useHands(agentInUse);
-        }
+    if (readings.poll(GameData::Hands, time) == 1) {
+        agents = loadAgents(handsFolder);
+        useHands(agentInUse);
     }
     if (!handsLoad.valid() || handsLoad.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
     try {
         weapon.hands = knife.hands = handsLoad.get();
         if (std::exchange(agentInUse, agentLoading) != agentLoading) saveLoadout();
-        if (!gameHud.art.ready() && !readingHud) {
-            if (isCurrent(hudFile, HudArt::kVersion)) loadHud();
-            else readingHud = hudReader.init({"hud", textOf(hudFile)});
+        if (!gameHud.art.ready() && !readings.isReading(GameData::Hud)) {
+            if (hasCurrent(dataFolder, GameData::Hud)) loadHud();
+            else readings.start(GameData::Hud);
         }
         surfaceSounds.use(agentInUse);
     } catch (const std::exception& e) {
@@ -254,10 +247,7 @@ void App::loadHud() {
 void App::pollAgents() {
     if (!botRenderer.isReady()) return;
     AgentPool& pool = botRenderer.agents;
-    if (static double checked = 0; readingAgents && isTime(checked, time)) {
-        readingAgents = !agentsReader.check();
-        pool.refresh();
-    }
+    if (readings.poll(GameData::Agents, time)) pool.refresh();
     if (!mode->hasBots(settings)) return;
     std::vector<int> used;
     for (const Bot& b : bots.list)
@@ -303,19 +293,21 @@ void App::startReaders() {
     std::error_code e;
     if (hasWeapons) {
         readStatsFile();
-        if (statsOf.size() != catalog().size()) readingStats = statsReader.init({"table", textOf(statsFile)});
-        if (isCurrent(impactsFile, "TRIA")) connectImpacts();
-        else readingImpacts = impactsReader.init({"impacts", textOf(impactsFile)});
+        if (statsOf.size() != catalog().size()) readings.start(GameData::Stats);
+        if (hasCurrent(dataFolder, GameData::Impacts)) connectImpacts();
+        else readings.start(GameData::Impacts);
         surfaceSounds.use(agentInUse);
         if (SurfaceSounds::isCurrent(surfacesFolder)) connectSurfaces();
-        else readingSurfaces = surfacesReader.init({"surfaces", textOf(dataFolder)});
+        else readings.start(GameData::Surfaces);
         if (std::filesystem::exists(bannersFolder / L"list.txt", e)) banner.init(renderer.dev(), bannersFolder, bannerError);
-        else readingBanners = bannerReader.init({"kill-banners", textOf(dataFolder)});
+        else readings.start(GameData::Banners);
     }
     banner.skull(settings.skull > 0);
     // the banners are there but the skull is not: reads only it
-    if (hasWeapons && !readingBanners && !std::filesystem::exists(bannersFolder / L"tex" / L"Base_Emblem.mature.tex", e))
-        readingBanners = readingSkull = bannerReader.init({"skull", textOf(dataFolder)});
+    if (hasWeapons && !readings.isReading(GameData::Banners) && !std::filesystem::exists(bannersFolder / L"tex" / L"Base_Emblem.mature.tex", e)) {
+        readings.startWith(GameData::Banners, {"skull", textOf(dataFolder)});
+        readingSkull = readings.isReading(GameData::Banners);
+    }
 }
 
 void App::pollReaders() {
@@ -342,64 +334,40 @@ void App::pollReaders() {
             request = {};
         }
     }
-    if (static double checked = 0; readingBanners && isTime(checked, time)) {
-        // a collection that fails does not take down the others
-        const int r = bannerReader.check();
-        if (r) readingBanners = false;
+    // a collection that fails does not take down the others
+    if (readings.poll(GameData::Banners, time).value_or(0)) {
         std::error_code eA;
-        if (r && std::exchange(readingSkull, false)) {
+        if (std::exchange(readingSkull, false)) {
             banner.skull(false);
             banner.skull(settings.skull > 0);
-        } else if (r && std::filesystem::exists(bannersFolder / L"list.txt", eA))
+        } else if (std::filesystem::exists(bannersFolder / L"list.txt", eA))
             banner.init(renderer.dev(), bannersFolder, bannerError);
     }
     if (banner.isReady() && weapon.ready()) {
         const std::string color = hand == 2 || abilityInHand() ? "" : weapon.skinColor();
-        if (!readingBanners) {
+        if (!readings.isReading(GameData::Banners)) {
             if (banner.knows(color)) banner.prepare(color);
             else if (!listRebuilt) {
                 listRebuilt = true;
-                readingBanners = bannerReader.init({"banner-list", textOf(dataFolder)});
+                readings.startWith(GameData::Banners, {"banner-list", textOf(dataFolder)});
             } else banner.prepare("");
         }
     }
-    if (static double checked = 0; readingStats && isTime(checked, time)) {
-        const int r = statsReader.check();
-        if (r) readingStats = false;
-        if (r == 1) readStatsFile();
+    if (readings.poll(GameData::Stats, time) == 1) readStatsFile();
+    if (readings.poll(GameData::Impacts, time) == 1) connectImpacts();
+    if (readings.poll(GameData::Hud, time) == 1) loadHud();
+    if (readings.poll(GameData::Sky, time) == 1) {
+        skyRead = true;
+        openBackdrop();
     }
-    if (static double checked = 0; readingImpacts && isTime(checked, time)) {
-        const int r = impactsReader.check();
-        if (r) readingImpacts = false;
-        if (r == 1) connectImpacts();
-    }
-    if (static double checked = 0; readingHud && isTime(checked, time)) {
-        const int r = hudReader.check();
-        if (r) readingHud = false;
-        if (r == 1) loadHud();
-    }
-    if (static double checked = 0; readingSky && isTime(checked, time)) {
-        const int r = skyReader.check();
-        if (r) readingSky = false;
-        if (r == 1) {
-            skyRead = true;
-            openBackdrop();
-        }
-    }
-    if (static double checked = 0; readingSurfaces && isTime(checked, time)) {
-        const int r = surfacesReader.check();
-        if (r) readingSurfaces = false;
-        if (r) connectSurfaces();
-    }
+    if (readings.poll(GameData::Surfaces, time).value_or(0)) connectSurfaces();
     if (knife.ready()) surfaceSounds.expectKnife(knife.hitSound());
     surfaceSounds.update();
-    if (static double checked = 0; readingVoices && isTime(checked, time)) readingVoices = !voicesReader.check();
+    readings.poll(GameData::Voices, time);
     pollVoices();
-    if (static double checked = 0; readingKnife && isTime(checked, time)) {
-        const int r = knifeReader.check();
-        if (r) readingKnife = false;
-        if (r == 1) skins.erase(kKnife);
-        if (r == 1 && isCurrent(weaponFile(kKnife))) requestKnife();
+    if (readings.poll(GameData::Knife, time) == 1) {
+        skins.erase(kKnife);
+        if (isCurrent(weaponFile(kKnife))) requestKnife();
     }
     pollRefresher();
 }
@@ -420,7 +388,7 @@ void App::pollRefresher() {
     }
     first.push_back("hands/" + agentInUse + ".hands");
     for (const auto& w : catalog()) addSkin(w.name);
-    refresher.step(first, request.reading || extracting == 0 || readingSpike || readingAbilities || !reading().empty());
+    refresher.step(first, request.reading || extracting == 0 || readings.isReading(GameData::Spike) || readings.isReading(GameData::Abilities) || !readings.names().empty());
 
     // in the hand, they change while the menu is open, never in the middle of a fight; the rest, when the next place opens
     if (playing() || request.reading || refresher.fresh.empty()) return;

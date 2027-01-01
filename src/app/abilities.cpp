@@ -32,16 +32,11 @@ void App::pollAbilities() {
         abilitiesError.clear();
         if (std::exchange(abilityTook, false)) (hand == 2 ? knife : weapon).unholster();
     }
-    if (static double checked = 0; readingAbilities && time - checked > .5) {
-        checked = time;
-        const int r = abilitiesReader.check();
-        if (r) readingAbilities = false;
-        if (r == 2) abilitiesError = "could not be read from the game";
-    }
-    if (!usesAbilities() || abilityView.isReady() || readingAbilities || !abilitiesError.empty() || !hasWeapons) return;
+    if (readings.poll(GameData::Abilities, time) == 2) abilitiesError = "could not be read from the game";
+    if (!usesAbilities() || abilityView.isReady() || readings.isReading(GameData::Abilities) || !abilitiesError.empty() || !hasWeapons) return;
     const auto file = dataFolder / abilities->file();
     if (isCurrent(file, AbilityView::kVersion)) abilityView.init(renderer, file, abilitiesError);
-    else readingAbilities = abilitiesReader.init({"abilities", agentInUse, textOf(file)});
+    else readings.startWith(GameData::Abilities, {infoOf(GameData::Abilities).command, agentInUse, textOf(file)});
 }
 
 void App::refillAbilities() {

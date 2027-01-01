@@ -1,4 +1,5 @@
 #include "app/refresher.h"
+#include "app/game_data.h"
 #include "engine/core/data_versions.h"
 #include "game/rhythm/beatmap.h"
 #include <algorithm>
@@ -79,7 +80,8 @@ std::string Refresher::news() const {
     if (waiting_.empty()) return {};
     const std::filesystem::path name(now_);
     const std::string folder = name.parent_path().string(), stem = name.stem().string();
-    const char* what = folder == "hands" ? "hands" : folder == "agents" ? "agents" : folder == "voices" ? "voices" : folder == "icons" ? "pictures of the skins"
-        : folder == "surfaces" ? "steps" : folder == "banners" ? "kill banners" : folder == "skins" ? "skins" : nullptr;
+    const char* what = folder == "skins" ? "skins" : nullptr;
+    for (size_t i = 0; i < size_t(GameData::Count); i++)
+        if (const GameDataInfo& d = infoOf(GameData(i)); folder == d.file) what = d.name;
     return (now_.empty() ? std::string("starting") : what ? what : stem) + ", " + std::to_string(waiting_.size()) + " left";
 }

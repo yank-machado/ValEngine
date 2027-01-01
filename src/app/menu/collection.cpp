@@ -309,7 +309,7 @@ void App::collectionAgents() {
     }
     kit.endArea(std::max(1.f, float((n + 2) / 3) * kPitch - (kPitch - kSide)));
     if (agents.empty())
-        kit.paragraph(HudArt::Regular, 10.5f, {kListX, 201}, kListWide, readingHands ? "Reading the agents from your VALORANT."
+        kit.paragraph(HudArt::Regular, 10.5f, {kListX, 201}, kListWide, readings.isReading(GameData::Hands) ? "Reading the agents from your VALORANT."
             : "The agents could not be read. See hands.log in the data folder.", MenuKit::cream(.7f));
     else {
         art.text(HudArt::Title, 33, {kStageX, 176}, upper(name), MenuKit::cream());

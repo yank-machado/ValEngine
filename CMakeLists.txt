@@ -125,6 +125,7 @@ add_executable(ValEngine WIN32
   src/app/drills/drill_editor_view.cpp
   src/app/drills/drills_tab.cpp
   src/app/file_picker.cpp
+  src/app/game_data.cpp
   src/app/game_hud/abilities_hud.cpp
   src/app/game_hud/chat_hud.cpp
   src/app/game_hud/game_hud.cpp
@@ -182,6 +183,9 @@ endforeach()
 add_executable(kill_banner_tests tests/kill_banner_tests.cpp)
 target_link_libraries(kill_banner_tests PRIVATE val_game)
 add_test(NAME kill_banner COMMAND kill_banner_tests ${CMAKE_BINARY_DIR}/data/banners -)
+add_executable(game_data_tests tests/game_data_tests.cpp src/app/game_data.cpp)
+target_link_libraries(game_data_tests PRIVATE val_game imgui)
+add_test(NAME game_data COMMAND game_data_tests "${CMAKE_SOURCE_DIR}/data_versions.txt")
 add_executable(fake_game WIN32 tests/fake_game.cpp)
 add_executable(update_tests tests/update_tests.cpp)
 foreach(name fake_game update_tests)

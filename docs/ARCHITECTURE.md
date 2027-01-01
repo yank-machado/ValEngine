@@ -82,10 +82,11 @@ how a new version is found, downloaded and installed.
   scores, the clock and the columns in `hudTop` and `hudBoard` (`hud.cpp`).
 - **Something to tell the player:** `chat.say(channel, text, time)`, from anywhere in `App`, in any mode; `chat.change` rewrites the
   line of something that goes on. `ChatLog` has the rules and the file (`data/chat.log`), `chat_hud.cpp` the look of the chat of the
-  game, and `src/app/chat.cpp` what is told everywhere: readings, errors, rounds, deaths, and stops of the image. A new background
-  reading is a `follow` in `chatReaders`, and a new error text a line in `chatErrors`.
-- **What must be read before the game opens:** a job in `Setup` (`src/app/setup.cpp`). What can wait goes in `App::startReaders`, with its
-  name in `App::reading`.
+  game, and `src/app/chat.cpp` what is told everywhere: readings, errors, rounds, deaths, and stops of the image. A background
+  reading is told by its line in `game_data.cpp`, and a new error text by a line in `chatErrors`.
+- **Something new to read from VALORANT:** a line in `src/app/game_data.cpp` (file, version, command of the extractor, log and the names on
+  the screen and in the chat), one in `tools/extractor/DataFiles.cs` (how it is read) and one in `data_versions.txt`. What the game needs to open
+  is a `need` in `Setup` (`src/app/setup.cpp`). What can wait is started with `readings.start` and followed with `readings.poll`.
 - **Menus:** `src/app/menu`. `MenuKit` draws every control of every screen, with the measures of the settings of the game: a page is a
   list of calls such as `kit.onOff("Name", value)`, and `beginPanel` gives the same rows to a narrow column. Never use the windows,
   buttons or sliders of Dear ImGui: it only says where the mouse is, takes what is typed and sends the triangles to the video card. `pause_menu.cpp` has the bar of pages (`kEntries`) and the page of the match, `main_menu.cpp` the modes to
