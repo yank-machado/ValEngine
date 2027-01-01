@@ -47,7 +47,7 @@ folder. It is `ValEngine.exe --test <folder> <fps> <menu> [map]` underneath. The
 | `VAL_LEFT` | `1` the left hand holds the weapons, `0` the right one |
 | `VAL_ACTION` | `shoot`, `shootaiming`, `shootalt`, `shootrelease`, `shootandequip`, `aim`, `aimshoot`, `shootaim`, `reload`, `reloadempty`, `inspect`, `cutaim`, `cutshot`, `twothenalt` (two quick shots and the alternate fire), `hunt` (aims at the nearest bot) |
 | `VAL_THEN` | actions in sequence: `inspect 1.5 reload 6` |
-| `VAL_STRIP` | frames of an action at exact instants: `equip 0.1 0.3 0.5`. With `time` in the place of the action, seconds since the start, to use with `VAL_KEYS` |
+| `VAL_STRIP` | frames of an action at exact instants: `equip 0.1 0.3 0.5`. With `time` in the place of the action, seconds since the start, to use with `VAL_KEYS`. `strip.txt` tells what is alive in each one, of the hands and of the abilities, and how many bots see the player |
 | `VAL_SHOT` | instant of the shot of `cutshot` |
 | `VAL_KEYS`, `VAL_MOUSE`, `VAL_MOVE` | fake keys (`code from until ...`; 256 and 257, the wheel up and down, jump); mouse counts at 2 s (`across down`); turn and walk |
 | `VAL_SETUP` | `1`: reads what is missing before opening the map, as outside the tests; an image every 5 s (`setup0`...). With a `--map` in an empty folder it is the first installation |

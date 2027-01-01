@@ -43,6 +43,7 @@ struct Thrown {
     Vec3 pos, before, vel;
     float age = 0;
     float yawing = 0, pitching = 0;  // how much it has been turning; from 1 on it sounds the same
+    float joins = 0;  // seconds in which it is seen going from the left hand to where it is; 0: it is seen where it is
 };
 
 // Shots of an ability that hits as a bullet does. More than one: the first in the middle and the others in a ring around it.

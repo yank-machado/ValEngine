@@ -238,7 +238,9 @@ void App::testStrip() {
         renderer.saveBmp((test.folder / (L"q" + std::to_wstring(done++) + L".bmp")).wstring());
         // what is alive in each frame
         std::ofstream(test.folder / L"strip.txt", done > 1 ? std::ios::app : std::ios::trunc) << "q" << done - 1 << " at "
-            << inHand.actionTime() << '\n' << inHand.effectsList();
+            << inHand.actionTime() << '\n' << inHand.effectsList() << (usesAbilities() ? "abilities: " + abilityView.list() + '\n' : "")
+            << "bots that see the player: " << std::ranges::count_if(bots.list, [](const Bot& b) { return b.alive && b.seesPlayer; })
+            << ", near-sighted: " << std::ranges::count_if(bots.list, [](const Bot& b) { return b.alive && b.dazed > 0; }) << ", life " << life << '\n';
         if (cuts.contains(done)) inHand.test(cuts[done].c_str());
     }
     if (done == when.size()) test.time = 0;

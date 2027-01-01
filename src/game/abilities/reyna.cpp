@@ -7,7 +7,7 @@ namespace {
     constexpr float kWaits = .22f;  // EquipQueueTime of the abilities
     // Ability_Vampire_4_NearsightAoE, its projectile and GameObject_Vampire_4_NearsightAOE_Source
     constexpr float kTakesOut = .77f, kThrows = .5f, kReach = 1000, kOffWall = 10, kEyeSpeed = 2250, kSlowsIn = .5f, kSlowed = .5f;
-    constexpr float kForms = .4f, kEyeLasts = 2;
+    constexpr float kForms = .4f, kEyeLasts = 2, kLeavesHand = .5f;
     // Comp_Vampire_SpawnBloodPool and StateComp_Vampire_GetHealPool
     constexpr float kOrbLasts = 3, kOrbView = .5f, kTellsNone = 1;  // the view is a cosine: 60 degrees
     // Ability_Vampire_Q_Heal and Comp_Equippable_Vampire_OverhealManager. The game adds the healing up in native code: that the 50 are all
@@ -58,7 +58,9 @@ void Reyna::drop() {
     untouchable = unseen = false;
     asked_ = {};
     for (const Orb& o : orbs_) say("orb.gone", o.id, o.at);
-    if (!drinks_.empty()) say("devour.end");
+    const auto drinksFrom = [&](bool orb) { return std::any_of(drinks_.begin(), drinks_.end(), [&](const Drink& d) { return (d.orb != 0) == orb; }); };
+    if (drinksFrom(true)) say("devour.end");
+    if (drinksFrom(false)) say("empress.healed");
     orbs_.clear();
     drinks_.clear();
     extra = mends = 0;
@@ -144,7 +146,7 @@ void Reyna::answer(const AbilityInput& in, const World& world) {
             say("devour.orb", o->id, o->at);
             take(Devour, "devour", true);
         } else {
-            spend(o->id, "orb.spent");
+            spend(o->id, "orb.taken");
             untouchable = true;
             unseen = frenzy_;
             take(Dismiss, unseen ? "dismiss.unseen" : "dismiss", true);
@@ -165,7 +167,9 @@ void Reyna::fell(const Vec3& middle) {
     if (!frenzy_ && souls_ <= 0) return;
     orbs_.push_back({++lastId_, middle});
     say("orb", lastId_, middle);
-    if (frenzy_) drinks_.push_back({0, kHeals, kHeals / kFrenzyHealTime, kFrenzyWaits});
+    if (!frenzy_) return;
+    drinks_.push_back({0, kHeals, kHeals / kFrenzyHealTime, kFrenzyWaits});
+    say("empress.heal");
 }
 
 // Being hit ends the Devour, and its orb is lost. What the Empress gives goes on.
@@ -195,6 +199,7 @@ void Reyna::throwEye(const AbilityInput& in, const World& world) {
     for (const Stretch& s : world.through(in.eye, in.eye + in.look * (kReach * kBeyond)))
         if (s.in * kBeyond < 1 && s.out * kBeyond > 1) eyeLeft_ = std::max(0.f, kReach * kBeyond * s.in - kOffWall);
     thrown.push_back({++lastId_, in.eye, in.eye, in.look * kEyeSpeed});
+    thrown.back().joins = kLeavesHand;
     take(Thrown, "leer.throw");
     say("leer.fly", lastId_, in.eye);
 }
@@ -224,7 +229,7 @@ void Reyna::fly(float dt) {
 }
 
 void Reyna::drink(const AbilityInput& in, const World& world, float dt) {
-    bool healed = false, wasDevouring = false, devours = false;
+    bool healed = false, wasDevouring = false, devours = false, healsAlone = false, healedAlone = false;
     for (Drink& d : drinks_) {
         wasDevouring |= d.orb != 0;
         if ((d.wait -= dt) > 0) continue;
@@ -246,10 +251,13 @@ void Reyna::drink(const AbilityInput& in, const World& world, float dt) {
         if (d.left <= 1e-4f) {
             d.left = 0;
             if (d.orb) spend(d.orb, "orb.spent");
+            else healedAlone = true;
         } else devours |= d.orb != 0;
     }
     std::erase_if(drinks_, [](const Drink& d) { return d.left <= 0; });
+    for (const Drink& d : drinks_) healsAlone |= d.orb == 0;
     if (wasDevouring && !devours) say("devour.end");
+    if (healedAlone && !healsAlone) say("empress.healed");
     sinceHealed_ = healed || frenzy_ ? 0 : sinceHealed_ + dt;
     if (sinceHealed_ > kExtraStays) extra = std::max(0.f, extra - kExtraFades * dt);
     for (Orb& o : orbs_) o.age += o.used ? 0 : dt;

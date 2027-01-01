@@ -632,6 +632,7 @@ static void empress() {
     m.kit.fell(ahead);
     m.run(2.7f, [&] { m.in.missing -= std::exchange(m.kit.mends, 0.f); });
     verifies("a kill heals by itself", m.in.missing, -.01f, .01f);
+    verifies("and is heard until it ends", float(m.heard("empress.heal") && m.heard("empress.healed")), 1, 1);
     verifies("and over the life", m.kit.extra, 29.9f, 30.1f);
     m.run(15);
     verifies("which stays", m.kit.extra, 29.9f, 30.1f);
@@ -644,6 +645,7 @@ static void empress() {
     verifies("the Dismiss hides", float(m.kit.unseen), 1, 1);
     verifies("for free", float(m.kit.slots[AbilityE].charges), 2, 2);
     m.kit.drop();
+    verifies("dead, the sound of the healing ends", float(m.kit.events.back().name == "empress.end" && m.heard("dismiss.end")), 1, 1);
     verifies("dead, it is all over", float(m.kit.unseen || m.kit.untouchable || m.kit.extra > 0 || m.kit.stim.fires > 1), 0, 0);
     verifies("and the points are spent", float(m.kit.ultimate.now), 0, 0);
     for (int n = 0; n < 7; n++) m.kit.killed(false);
