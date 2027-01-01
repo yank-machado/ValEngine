@@ -1,6 +1,7 @@
 // The running application: owns every system and calls them in order, once per frame. Each group of methods lives in its own
 // file (loadout.cpp, combat.cpp, simulation.cpp, drawing.cpp, hud.cpp, the ones in menu/ and test_run.cpp).
 #pragma once
+#include "app/chat.h"
 #include "app/drills/drill_editor.h"
 #include "app/frame_clock.h"
 #include "app/game_data.h"
@@ -31,7 +32,6 @@
 #include "game/abilities/ability_view.h"
 #include "game/spike/defuse.h"
 #include "game/spike/spike_view.h"
-#include "game/ui/chat_log.h"
 #include "game/ui/countdown.h"
 #include "game/ui/kill_banner.h"
 #include "game/weapons/impacts.h"
@@ -206,16 +206,11 @@ private:
     void hudInfo();
     bool weaponInHand() const { return weapon.ready() && hand != 2 && !defuse.busy() && !abilityInHand(); }
 
-    // chat.cpp: what the program tells whoever plays, in the chat of the game
+    // chat_play.cpp: what the program tells whoever plays, in the chat of the game
     void startChat();
     void updateChat();  // once per frame
-    void chatReaders();
     void chatErrors();
-    void chatRounds();
     void chatMatch();
-    void chatDrill();
-    void chatDeath(const BotShot& shot);
-    std::string chatNumbers(double seconds) const;
     bool chatShows() const;
     bool chatPopups() const;
     void hudChat();
@@ -367,7 +362,6 @@ private:
     Progress& extraction;
     int& extracting;
     Refresher& refresher;
-    int refreshFailures = 0;  // already told in the chat
     double extractionChecked = 0, readChecked = 0;
     std::map<std::string, std::vector<Skin>> skins;
     std::map<std::string, std::string> skinInUse;  // weapon -> path of the skin in use
@@ -465,25 +459,7 @@ private:
     std::string hudError;
     const std::filesystem::path hudFile;
 
-    // The chat. What was already told is kept, to tell only what changes.
-    ChatLog chat;
-    bool chatOpen = false, chatUpdate = false;
-    struct ChatJob {
-        int line = 0;  // of the chat; 0: nothing being read
-        double since = 0;
-        std::string name;
-        double told = 0;
-    };
-    std::map<std::string, ChatJob> chatJobs;
-    std::map<std::string, std::string> chatTold;
-    int chatSkins = 0, chatHeard = 0;  // the line of the reading of all skins; the last line that was heard
-    struct {
-        Scoreboard board;  // when the round began
-        double at = 0;
-        bool waits = false, songEnded = false;
-        std::string news;
-    } chatFrom;
-    double chatTick = -99, chatCalm = 0, chatStopped = -99, chatSkinFailed = -99;
+    GameChat chat;
     double frameGap = 0;  // seconds of the last frame, however long
 
     // First person hands of the agents: a look of its own, the same for every weapon and knife.
