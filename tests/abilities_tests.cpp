@@ -614,9 +614,11 @@ static void dismiss() {
     m.press(AbilityE);
     m.step();
     verifies("stopped after", float(m.kit.untouchable), 0, 0);
+    verifies("the glow of the orb goes on", float(m.heard("orb.drained")), 0, 0);
     verifies("the weapon takes a while", float(m.kit.blocksWeapons()), 1, 1);
     m.run(.62f);
     verifies("0.6 s", float(m.kit.takesHands()), 0, 0);
+    verifies("and the glow lasts 1 s", float(m.heard("orb.drained")), 1, 1);
 }
 
 static void empress() {

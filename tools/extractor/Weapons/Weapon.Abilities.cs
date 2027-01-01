@@ -24,9 +24,10 @@ sealed partial class Weapon {
     // Point: "Camera", "Ground" (the feet), "Held" (where it leaves the hands), "Hand:" and a bone or a socket of the arms.
     // World: where the event says, and Ends turns it off. There, "Viewer" turns to who looks, with how fast the effect goes after it, and
     // "Way" to where it was thrown.
-    // Turn: pitch, yaw and roll; Lag: seconds it waits; Enters: the numbers the FXC_ writes to it, by the seconds since it began
+    // Turn: pitch, yaw and roll; Lag: seconds it waits; Enters: the numbers the FXC_ writes to it, by the seconds since it began;
+    // Away: how far it is seen from, for the effects with emitters only for who is near or far
     sealed record AbilityEffect(string Action, string File, string Point = "Camera", float Ahead = 0, float Scale = 1, bool World = false,
-        double[]? Turn = null, float Lag = 0, Dictionary<string, (float T, float V)[]>? Enters = null);
+        double[]? Turn = null, float Lag = 0, Dictionary<string, (float T, float V)[]>? Enters = null, float Away = 0);
     // from the EffectAbilityVOComponent of the ability, or from the voice component of the character
     sealed record AbilityLine(string Sound, string[] Events, int Priority, float Delay = 0, float Patience = 0);
     // Held, Alone and Tracer: null for who holds no thing of its own and throws nothing that leaves a trail
@@ -122,7 +123,8 @@ sealed partial class Weapon {
             new(action, ParticleNamed(particle), Ahead: ahead, Lag: lag, Enters: enters);
         AbilityEffect OnHand(string action, string particle, string bone, float scale = 1, float ahead = 0, double[]? turn = null) =>
             new(action, ParticleNamed(particle), "Hand:" + bone, ahead, scale, Turn: turn);
-        AbilityEffect There(string action, string particle, double[]? turn = null, string point = "Camera") => new(action, ParticleNamed(particle), point, World: true, Turn: turn);
+        AbilityEffect There(string action, string particle, double[]? turn = null, string point = "Camera", float away = 0) =>
+            new(action, ParticleNamed(particle), point, World: true, Turn: turn, Away: away);
         return new(null, null, 0,
         [
             new("leer", Fp("Ability_4", "4_Equip_Montage")), new("leer.hold", Fp("Ability_4", "4_Idle_Pose"), Repeats: true),
@@ -142,6 +144,7 @@ sealed partial class Weapon {
             new("leer.gone", "", null, [S("Nearsight_EyeForm_Enhanced")], From.Place, ["leer.form"]),
             new("orb", "", From: From.Place), new("orb.gone", "", From: From.Place, Ends: ["orb", "devour.orb"]),
             new("orb.spent", "", From: From.Place, Ends: ["orb", "devour.orb"]), new("orb.taken", "", From: From.Place, Ends: ["orb"]),
+            new("orb.drained", "", From: From.Place, Ends: ["orb.taken"]),
             new("devour.orb", "", From: From.Place, Ends: ["orb"]),
             new("devour", "devour", [R("AbilQ_Cast"), R("AbilQ_ChannelLoop")]),
             new("devour.end", "", [R("AbilQ_End")], [R("AbilQ_ChannelLoop")], Ends: ["devour"]),
@@ -156,12 +159,12 @@ sealed partial class Weapon {
             OnHand("leer", "Vampire_C_Orb", "L_WeaponPointSocket", .4f), OnHand("leer", "Vampire_C_1P_Birth", "Root"),
             new("leer.throw", ParticleNamed("Vampire_C_Cast")),
             There("leer.fly", "Vampire_C_Orb_Projectile", point: "Way"),
-            There("leer.form", "Vampire_C_Orb_Birth", point: "Viewer 1.75"), There("leer.gone", "Vampire_C_Orb_Death"),
+            // without the distance it has no pupil: that one is only for who is more than 100 away, and it stops at 1000
+            There("leer.form", "Vampire_C_Orb_Birth", point: "Viewer 1.75", away: 1000), There("leer.gone", "Vampire_C_Orb_Death"),
             There("orb", "Vampire_Corpse_Orb", [0, 180, 180]), Screen("orb", "Vampire_kill"),
             There("orb.gone", "Vampire_Corpse_Orb_Outro"), There("orb.spent", "Vampire_Q_Corpse_Orb_Death"),
             There("orb.taken", "Vampire_E_CorpseOrb_Death"),
-            // of the orb that is taken: in the game it goes after one second, and here with the Dismiss
-            Screen("dismiss", "Vampire_Q_Hud"), Screen("dismiss.unseen", "Vampire_Q_Hud"),
+            Screen("orb.taken", "Vampire_Q_Hud"),
             There("devour.orb", "Vampire_Q_OrbActivate", [0, 180, 0], "Viewer"),
             Screen("devour", "Vampire_Q_Hud"), OnHand("devour", "Vampire_Q_EnergySpring", "L_Twist1"),
             // the first timeline of each FXC_ of the Dismiss
@@ -173,6 +176,9 @@ sealed partial class Weapon {
             OnHand("dismiss", "Vampire_E_bubble_1P", "R_Elbow", turn: [180, 0, 0]),
             Screen("dismiss.unseen", "Vampire_X+E_screen", enters: new() { ["AlphaDissolve"] = [(0, .6f), (.7f, 0)], ["GlobalKill"] = [(0, 0), (.2f, 1)] }),
             Screen("dismiss.unseen", "Vampire_E+X_Hud"), Screen("dismiss.unseen", "Vampire_E+X_Active_screen", 65, .15f),
+            // and the last one: the screen comes back little by little
+            Screen("dismiss.end", "Vampire_E_Blind", enters: new() { ["AlphaDissolve"] = [(0, 0), (.8f, .8f)], ["GlobalKill"] = [(0, 1), (.4f, 0)] }),
+            Screen("dismiss.unseen.end", "Vampire_X+E_screen", enters: new() { ["AlphaDissolve"] = [(0, 0), (.8f, .8f)], ["GlobalKill"] = [(0, 1), (.4f, 0)] }),
             OnHand("dismiss.unseen", "Vampire_E_Corpse_Orb", "R_Callus_Pad2"), OnHand("dismiss.unseen", "Vampire_E_1P_birth", "Root"),
             Screen("empress", "Vampire_X_Active_Sparks"),
         ], [("leer", root + "Ability_4/Ability_Vampire_4_NearsightAoE")], null,
@@ -277,7 +283,7 @@ sealed partial class Weapon {
                 (point, at, turn) = (OnHands + bone, where, way);
             }
             foreach (var k in Enumerable.Range(0, e.World ? InWorld : 1))
-                part.Newer(e.World ? $"{e.Action}@{k}" : e.Action, file, point, at, turn, [e.Scale, e.Scale, e.Scale], 0, e.Lag, enters: e.Enters);
+                part.Newer(e.World ? $"{e.Action}@{k}" : e.Action, file, point, at, turn, [e.Scale, e.Scale, e.Scale], 0, e.Lag, enters: e.Enters, away: e.Away);
         }
         if (set.Tracer == null) {
         } else if (Tracers.Read(Stats.Inheritance(Stats.Standard(game, set.Tracer))) is {} tracer) {

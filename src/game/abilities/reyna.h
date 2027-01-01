@@ -32,6 +32,7 @@ private:
     void fly(float dt);
     void drink(const AbilityInput& in, const World& world, float dt);
     void endDismiss();
+    void endGlow();
     void fill();
     void show();
     Orb* within(const AbilityInput& in, const World& world);  // the orb that can be used from here
@@ -49,6 +50,8 @@ private:
     std::vector<Eye> eyes_;
     std::vector<Orb> orbs_;
     std::vector<Drink> drinks_;
+    int taken_ = 0;          // the orb the Dismiss took, whose glow is still there
+    float glows_ = 0;        // seconds that are left of it
     float sinceHealed_ = 99, missing_ = 0;
     std::array<float, kAbilities> asked_{};  // seconds that a key pressed too soon still waits
 };

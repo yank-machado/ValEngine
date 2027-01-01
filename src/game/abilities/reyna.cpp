@@ -10,6 +10,7 @@ namespace {
     constexpr float kForms = .4f, kEyeLasts = 2, kLeavesHand = .5f;
     // Comp_Vampire_SpawnBloodPool and StateComp_Vampire_GetHealPool
     constexpr float kOrbLasts = 3, kOrbView = .5f, kTellsNone = 1;  // the view is a cosine: 60 degrees
+    constexpr float kOrbGlows = 1;  // InitialLifeSpan of FXC_Vampire_E_Escaped_PoolConsume
     // Ability_Vampire_Q_Heal and Comp_Equippable_Vampire_OverhealManager. The game adds the healing up in native code: that the 50 are all
     // it gives, and not only the most of what goes over the life, is our reading; the two are the same for who is not hurt.
     constexpr float kDevours = .5f, kHeals = 50, kHealTime = 3, kOutOfSight = .6f;
@@ -32,6 +33,7 @@ void Reyna::refill() {
     eyes_.clear();
     orbs_.clear();
     drinks_.clear();
+    taken_ = 0;
     sinceHealed_ = 99;
     extra = mends = 0;
     untouchable = unseen = false;
@@ -53,6 +55,7 @@ void Reyna::fill() { leers_ = souls_ = 2; }
 void Reyna::drop() {
     if (hands_ == Leer) say("leer.away");
     if (untouchable) say("dismiss.end");
+    endGlow();
     if (hands_ != Weapon) say("down");
     hands_ = Weapon;
     untouchable = unseen = false;
@@ -109,6 +112,10 @@ void Reyna::spend(int id, const char* as) {
     std::erase_if(orbs_, [&](const Orb& o) { return o.id == id; });
 }
 
+void Reyna::endGlow() {
+    if (const int id = std::exchange(taken_, 0)) say("orb.drained", id);
+}
+
 void Reyna::endDismiss() {
     say(unseen ? "dismiss.unseen.end" : "dismiss.end");
     untouchable = unseen = false;
@@ -146,6 +153,9 @@ void Reyna::answer(const AbilityInput& in, const World& world) {
             say("devour.orb", o->id, o->at);
             take(Devour, "devour", true);
         } else {
+            endGlow();
+            taken_ = o->id;
+            glows_ = kOrbGlows;
             spend(o->id, "orb.taken");
             untouchable = true;
             unseen = frenzy_;
@@ -271,6 +281,7 @@ void Reyna::step(const AbilityInput& in, const Player&, const World& world, floa
     notice.left = std::max(0.f, notice.left - dt);
     fly(dt);
     drink(in, world, dt);
+    if ((glows_ -= dt) <= 0) endGlow();
     switch (hands_) {
         case Leer:
             if (in.leaves) {
