@@ -49,7 +49,7 @@ void App::restartBots() {
     narrator.silence(sound);
     narration.reset(test.on ? 7u : std::random_device{}());
     waitsToStart = true;
-    resetParts();
+    parts.reset();
     bots.reset(test.on ? 7u : std::random_device{}());
     if (drill) drill->reset(test.on ? 7u : std::random_device{}());
 }
@@ -99,7 +99,7 @@ void App::backToStart() {
 void App::respawn() {
     backToStart();
     life = kFullLife;
-    resetParts();
+    parts.reset();
     bots.list.clear();
     bots.shots.clear();
     bots.steps.clear();
@@ -163,7 +163,7 @@ void App::hitEffect(const Hit& hit, const Vec3& at, const Vec3& dir, float fallo
 
 void App::playerShot(std::vector<Bullet>& bullets, const Damage& damage, bool isNew) {
     if (rhythm) return rhythmShot(bullets);
-    if (!botsActive() || (drill && drill->wait() > 0)) return hitParts(bullets, damage);
+    if (!botsActive() || (drill && drill->wait() > 0)) return parts.hit(bullets, damage);
     bool body = false, head = false;
     int dead = 0;
     std::vector<std::pair<Hit, bool>> kills;  // through a wall or not
@@ -180,7 +180,7 @@ void App::playerShot(std::vector<Bullet>& bullets, const Damage& damage, bool is
         Weapon::match.victim = botRenderer.agents.portrait(c.agent);
         kills.emplace_back(c, b.path.left(c.dist) < 1);
     }
-    hitParts(bullets, damage);
+    parts.hit(bullets, damage);
     if (head || body) sound.play(botRenderer.sounds[head ? 1 : 0]);
     if (dead) {
         celebrateKill(weapon, head);

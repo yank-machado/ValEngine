@@ -160,8 +160,7 @@ bool App::loadLevel() {
         if (level.hasMap) {
             startFromMap(level);
             findWays();
-            parts.init(level.map);
-            placeParts();
+            parts.init();
         }
         dropDrawnMap();
     }

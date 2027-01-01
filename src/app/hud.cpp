@@ -119,7 +119,8 @@ void App::hudGame() {
         items[k] = {name, k < 2 ? capitals(name) : "MELEE", skin ? capitals(skin->name) : "", keyName(keys[0] ? keys[0] : keys[1])};
     }
     gameHud.drawInventory(items, hand);
-    if (parts.count()) hudUse();
+    const auto& use = settings.keys.t[ActUse];
+    parts.draw(gameHud, player, camera.eye, alive, viewCamera(), use[0] ? use[0] : use[1]);
     hudSpike();
     gameHud.drawKills();
 }

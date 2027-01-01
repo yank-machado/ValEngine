@@ -1,4 +1,5 @@
 #include "game/spike/spike.h"
+#include "game/spike/defuse.h"
 #include "game/player/movement.h"
 #include <cmath>
 #include <cstdio>
@@ -17,7 +18,27 @@ static void run(Spike& s, float seconds, int who = Spike::kNobody) {
     }
 }
 
+static void hands() {
+    Defuse d;
+    verifies("nobody defuses at first", d.busy() || d.leaving() || d.letGo(kStep) || d.drop(), 0, 0);
+    verifies("the first step with the key begins it", d.hold(kStep), 1, 1);
+    verifies("   and only that one", d.hold(kStep), 0, 0);
+    verifies("   holding", d.holds() && d.busy(), 1, 1);
+    verifies("   since then", d.since(), 2 * kStep - 1e-5f, 2 * kStep + 1e-5f);
+    int steps = 1;
+    while (!d.letGo(kStep) && steps < 999) steps++;
+    verifies("the device takes a while to go down", float(steps - 1) * kStep, Defuse::kLeaves - 1e-4f, Defuse::kLeaves + 2 * kStep);
+    verifies("   with the hands still on it", d.busy() && !d.holds(), 1, 1);
+    verifies("   until it is dropped", d.drop() && !d.busy() && !d.leaving(), 1, 1);
+    Command c;
+    c.forward = c.side = 1;
+    c.jump = true;
+    Defuse::still(c);
+    verifies("whoever defuses stays crouched in its place", c.crouch && !c.jump && c.forward == 0 && c.side == 0, 1, 1);
+}
+
 int main() {
+    hands();
     const SpikeSpot spot{{100, 0, 0}, 1, 45};
     {
         Spike s(spot, false);

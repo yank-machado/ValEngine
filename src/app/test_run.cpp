@@ -261,11 +261,11 @@ void App::testFinish() {
     if (drill) std::ofstream(test.folder / L"drill.txt") << "kills " << scoreboard.kills << " streak " << drill->number() << " of_skins "
         << Weapon::match.total << " in_round " << Weapon::match.inRound << '\n';
     if (rhythm) std::ofstream(test.folder / L"rhythm.txt") << rhythm->summary() << " kills " << weapon.match.total << " in_round " << weapon.match.inRound << '\n';
-    if (parts.count()) {
+    if (parts.rules().count()) {
         std::ofstream f(test.folder / L"parts.txt");
-        for (size_t k = 0; k < parts.count(); k++) {
-            const Box b = parts.box(int(k));
-            f << level.map.parts[k].name << " up " << parts.up(int(k)) << (parts.broken(int(k)) ? " broken" : " whole") << " from " << b.min.x << ' ' << b.min.y
+        for (size_t k = 0; k < parts.rules().count(); k++) {
+            const Box b = parts.rules().box(int(k));
+            f << level.map.parts[k].name << " up " << parts.rules().up(int(k)) << (parts.rules().broken(int(k)) ? " broken" : " whole") << " from " << b.min.x << ' ' << b.min.y
               << ' ' << b.min.z << " to " << b.max.x << ' ' << b.max.y << ' ' << b.max.z << '\n';
         }
     }

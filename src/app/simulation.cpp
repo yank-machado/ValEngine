@@ -84,7 +84,7 @@ Command App::handsCommand() {
     slowly = c.walk = walks.step(valid[ActWalk], settings.toggleWalk > 0);
     c.crouch = crouches.step(valid[ActCrouch], settings.toggleCrouch > 0);
     if (clicked[ActJump] && alive) jumpRequested = true;
-    if (hasWeapons && !request.reading && alive && defuse.since < 0 && !(usesAbilities() && abilities->blocksWeapons())) {
+    if (hasWeapons && !request.reading && alive && !defuse.busy() && !(usesAbilities() && abilities->blocksWeapons())) {
         for (int q = 0; q < 2; q++)
             if (clicked[size_t(ActPrimary + q)] && hand != q) {
                 use(loadout[size_t(q)], skinInUse[loadout[size_t(q)]]);
@@ -142,7 +142,7 @@ void App::simulate() {
     }
     feelExplosion();
     leaveFallZones();
-    stepParts();
+    parts.step({player, camera.eye, settings.mov.radius, alive, clicked[ActUse], [this](const Vec3& from) { return sideOf(from, camera.eye); }}, dt);
     lookAhead(c, mov);
     if (steps) measures.stepMs = (now() - before) * 1000 / steps;
     measures.peakSpeed = std::max(measures.peakSpeed, horizontalSpeed(player));
@@ -153,11 +153,7 @@ void App::lookAhead(Command c, const MovementSettings& mov) {
     shown = player;
     if (stepTime <= 0) return;
     c.jump = jumpRequested;
-    if (defuse.since >= 0 && defuse.leaves < 0) {
-        c.forward = c.side = 0;
-        c.jump = false;
-        c.crouch = true;
-    }
+    if (defuse.holds()) Defuse::still(c);
     const auto others = botsActive() ? bots.bodies() : std::vector<OtherBody>{};
     pushAbilities(c, float(stepTime));
     stepMovement(shown, c, mov, level.world(), float(stepTime), &others);
@@ -282,7 +278,7 @@ void App::updateWeapons() {
     knife.pace = horizontalSpeed(player) / (most * (knife.ready() ? knife.speed() : 1.f));
     if (usesAbilities()) handsPace = horizontalSpeed(player) / (most * abilities->weaponFactor());
     playAbilities();
-    const bool free = defuse.since < 0 && !abilityInHand();
+    const bool free = !defuse.busy() && !abilityInHand();
     if (hand == 2 && knife.ready() && free) {
         knife.walking = shown.vel;
         knifeEye = camera.eye;
