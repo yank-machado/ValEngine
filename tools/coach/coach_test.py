@@ -60,6 +60,15 @@ class Coach(unittest.TestCase):
     def test_low_crosshair(self):
         self.assertAlmostEqual(coach.measure(session(height=3))["targets"]["of that, head above the crosshair"], 3)
 
+    def test_turning_to_someone_is_not_a_bad_crosshair(self):
+        lines = session(height=3)
+        for line in lines:
+            if line["type"] == "seen" and line["id"] % 2:
+                line["off"] = [50, 0]
+        targets = coach.measure(lines)["targets"]
+        self.assertEqual(targets["came in by the edge of the screen"], 20)
+        self.assertEqual(targets["of that, head above the crosshair"], 3)
+
     def test_causes(self):
         self.assertIsNone(coach.cause({"hit": {"region": "body"}, "why": "spread"}))
         self.assertEqual(coach.cause({"hit": None, "why": "recoil", "burst": 4}), "recoil not controlled")

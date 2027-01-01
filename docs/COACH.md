@@ -53,6 +53,7 @@ main drill, and measure again after about five sessions.
 - `input to image` is the latency of the program. The mouse and the monitor add theirs, which only a camera or a sensor measures.
 - The angle to the head changes with the mouse and with the steps of both. The start of the movement is taken from the turn of the view
   alone, but `covered` also has the steps in it: trust it more in drills where nobody runs.
+- An enemy that comes in by the edge of the screen is left out of `crosshair to head when seen`: the player turned to it.
 - The studies measured still targets on a screen, without recoil or anyone shooting back.
 
 ## Sources

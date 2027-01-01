@@ -109,6 +109,7 @@ Then open `ValEngine.exe`, which the build leaves in the folder of the project. 
 - `src/game`: player, weapons, bots, maps and modes
 - `src/app`: window, menus and the main loop
 - `tools/extractor`: reads the game files into `data/`
+- `tools/coach`: measures the training logs and says [what to train](docs/COACH.md)
 - `tests`: automatic tests
 
 See [Architecture](docs/ARCHITECTURE.md) to change or add something, and [Testing](docs/TESTING.md) to check it. The game can stay

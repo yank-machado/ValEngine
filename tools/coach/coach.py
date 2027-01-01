@@ -150,16 +150,21 @@ def measure(lines, broken=0):
     timed = [f for f in fights if not f["broken"]]
     moves = [m for m in (first_movement(f["samples"]) for f in timed if f["alone"]) if m]
     covered = [m["covered"] for m in moves if m["covered"] is not None]
-    first = [f["shot"] for f in fights if f["shot"]]
-    offs = [f["seen"]["off"] for f in fights if f["seen"].get("off")]
+    answered = [f for f in fights if f["shot"]]
+    first = [f["shot"] for f in answered if f["shot"].get("burst", 0) < 1]  # not the ones in the middle of a spray
+    # Whoever comes in by the edge of the screen was brought there by the turn of the player: it says nothing of where the crosshair waited.
+    edge = .8 * (head.get("fov") or 103) / 2
+    waited = [f for f in fights if f["seen"].get("off") and abs(f["seen"]["off"][0]) < edge]
+    offs = [f["seen"]["off"] for f in waited]
     out["targets"] = {
-        "seen": len(fights), "killed": sum(f["killed"] is not None for f in fights), "answered with a shot": len(first),
+        "seen": len(fights), "killed": sum(f["killed"] is not None for f in fights), "answered with a shot": len(answered),
+        "came in by the edge of the screen": len(fights) - len(waited),
         "crosshair to head when seen": number(median([math.hypot(*o) for o in offs]), 2),
         "of that, sideways": number(median([abs(o[0]) for o in offs]), 2),
         "of that, head above the crosshair": number(median([o[1] for o in offs]), 2),
         "seen to first shot": number(median([f["shot"]["t"] - f["seen"]["t"] for f in timed if f["shot"]])),
         "seen to kill": number(median([f["killed"] - f["seen"]["t"] for f in timed if f["killed"] is not None])),
-        "farthest places": places_of(fights),
+        "farthest places": places_of(waited),
     }
     out["first movement"] = {
         "n": len(covered), "reaction": number(median([m["reaction"] for m in moves])), "covered": number(median(covered), 2),
@@ -177,7 +182,7 @@ def measure(lines, broken=0):
         return share(sum(region(s) == "head" for s in group), sum(bool(s.get("hit")) for s in group))
 
     out["first shots"] = {
-        "hit": hit(first), "head": heads(first), "moving": share(sum(cone(s, 1) > MOVING for s in first), len(first)),
+        "n": len(first), "hit": hit(first), "head": heads(first), "moving": share(sum(cone(s, 1) > MOVING for s in first), len(first)),
         "head above the crosshair": number(median([s["target"]["off"][1] for s in first]), 2),
         "head to the right of it": number(median([s["target"]["off"][0] for s in first]), 2),
     }
