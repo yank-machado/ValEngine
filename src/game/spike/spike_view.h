@@ -3,6 +3,7 @@
 #pragma once
 #include "engine/audio/sound.h"
 #include "game/bots/bot_renderer.h"
+#include "game/spike/defuse.h"
 #include "game/spike/spike.h"
 #include "game/weapons/effects.h"
 #include "game/weapons/hands.h"
@@ -41,7 +42,7 @@ public:
     };
     void draw(Renderer& v, const Frame& f);
     // The hands of the player on it. t: seconds since it began; leaves: seconds since it let go, or below 0
-    static constexpr float kLeaves = .2f;
+    static constexpr float kLeaves = Defuse::kLeaves;
     void drawHands(Renderer& v, const Frame& f, const Hands& hands, float t, float leaves, float progress);
     void lowerHands() { inHands_.clear(); }
 private:

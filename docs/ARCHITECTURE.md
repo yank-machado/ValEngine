@@ -23,9 +23,9 @@ how a new version is found, downloaded and installed.
   `src/app/rhythm`. The editor (`rhythm_editor.cpp`) is a screen of `MenuKit` with a layout of its own. The place and the 3D orbs are formulas in `space_shader.h`; the flat orbs of the editor are in `rhythm_view.cpp`. A new kind of orb starts in `OrbType`; a new hit sound is a line in `hit_sounds.cpp`.
 - **Doors, glass and plates of a map:** `Map.Parts.cs` reads them, with their life, times, switch, sounds and particles; a new kind is a
   line in `PartOf`, and its particles one in `Weapon.Impacts.cs`. `MapParts` has the rules, `World::movePart` moves or removes their
-  triangles (only up and down: the grid of the collision is flat), `Scene::changePiece` what is drawn (place, turn, glow), and `app/map_parts.cpp`
-  ties them. What glows red as it is hit and the lamp of the switch use the `Emissive Mult` the game writes; the words next to a switch hang in
-  the world (`App::hudUse`, `GameHud::drawUse`).
+  triangles (only up and down: the grid of the collision is flat), `Scene::changePiece` what is drawn (place, turn, glow), and `MapPartsPlay`
+  (`src/app/map_parts.h`) ties them. What glows red as it is hit and the lamp of the switch use the `Emissive Mult` the game writes; the words next to a switch hang in
+  the world (`MapPartsPlay::draw`, `GameHud::drawUse`).
 - **Drill:** every drill is made in the editor and saved as a `DrillPlan` (a text file in `drills`, next to `data`: the side, the start,
   the time, how much of it is filled each round and every place). `Drill` is what the application knows of one, and there is a class for
   each side. `AttackDrill` draws the places of each round (the same share in every part of the map: `spread`), opens who hides and ends
@@ -44,7 +44,7 @@ how a new version is found, downloaded and installed.
   with the round (`refill`) and with kills, as in the game, unless the player asks for endless ones (`endless_abilities`).
 - **Spike:** `src/game/spike/spike.{h,cpp}` has only the rules (fuse, beeps, defuse, half, explosion) and any drill can have one:
   `Drill::spike_`, stepped in its `tick`. Whoever defuses calls `Spike::hold` on every step. `spike_view` draws and plays it from
-  `Spike.spike` (`Weapon.Spike.cs`), and `src/app/spike_play.cpp` is the player: the key, the explosion and the prompt. In the drills of
+  `Spike.spike` (`Weapon.Spike.cs`), and `src/app/spike_play.cpp` is the player: the key, the explosion and the prompt (its time is `Defuse`, in `defuse.h`). In the drills of
   the editor it is a line of the file: of the player in attack (`AttackDrill::goDefuse`), of the bots in defense (only defusing wins).
   `SpikeRoutes` finds the way to it from anywhere, for the bots who leave their places, and the `posts` to hold it from: something to
   stand by, the spike in sight, and the place where one of the ways to it comes into view. Only one bot goes to the spike; the others

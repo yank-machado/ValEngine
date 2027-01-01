@@ -5,6 +5,7 @@
 #include "app/frame_clock.h"
 #include "app/game_data.h"
 #include "app/game_hud/game_hud.h"
+#include "app/map_parts.h"
 #include "app/menu/menu_kit.h"
 #include "app/menu/skin_pictures.h"
 #include "app/options.h"
@@ -24,11 +25,11 @@
 #include "game/drills/drill.h"
 #include "game/modes/scoreboard.h"
 #include "game/maps/level.h"
-#include "game/maps/map_parts.h"
 #include "game/maps/ways.h"
 #include "game/modes/game_mode.h"
 #include "game/settings/settings.h"
 #include "game/abilities/ability_view.h"
+#include "game/spike/defuse.h"
 #include "game/spike/spike_view.h"
 #include "game/ui/chat_log.h"
 #include "game/ui/countdown.h"
@@ -180,14 +181,6 @@ private:
     void throwKnives(const AbilityShot& shot);
     void hudAbilities();
 
-    // map_parts.cpp: doors, glass and plates
-    void resetParts();
-    void placeParts();
-    void stepParts();
-    void partSound(const std::string& name, const Vec3& at, bool stops);
-    void hitParts(const std::vector<Bullet>& bullets, const Damage& damage);
-    void hudUse();
-
     // drawing.cpp
     void renderWorld(bool advance);  // advance: effects only move while playing
 
@@ -211,7 +204,7 @@ private:
     void hitEffect(const Hit& hit, const Vec3& at, const Vec3& dir, float falloff);  // blood or sparks, which follow the body
     GameHud::Fighter fighter(int agent) const;  // of a bot; -1: the player
     void hudInfo();
-    bool weaponInHand() const { return weapon.ready() && hand != 2 && defuse.since < 0 && !abilityInHand(); }
+    bool weaponInHand() const { return weapon.ready() && hand != 2 && !defuse.busy() && !abilityInHand(); }
 
     // chat.cpp: what the program tells whoever plays, in the chat of the game
     void startChat();
@@ -335,7 +328,7 @@ private:
     std::shared_future<std::shared_ptr<const Ways>> ways;
     std::unique_ptr<GameMode> mode;
     Scene scene;
-    MapParts parts;
+    MapPartsPlay parts{renderer, scene, sound, impacts, level.map};
     Sign sign;
     Glass glass;
     std::unique_ptr<RhythmStage> rhythm;  // only in the rhythm room
@@ -433,9 +426,7 @@ private:
     SpikeView spikeView;
     std::string spikeError;
     const std::filesystem::path spikeFile;
-    struct Defuse {
-        float since = -1, leaves = -1;  // seconds since it began and since it was let go; below 0: no
-    } defuse;
+    Defuse defuse;
 
     // The abilities of the agent in use; null: it has none yet.
     std::unique_ptr<AbilityKit> abilities;

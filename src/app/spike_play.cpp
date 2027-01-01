@@ -25,28 +25,22 @@ bool App::canDefuse() {
 
 // Before each step of the movement: whoever is defusing stays crouched where it is.
 void App::holdDefuse(Command& c) {
-    if (!valid[ActSpike] || ui.shopOpen || defuse.leaves >= 0 || !canDefuse()) {
+    if (!valid[ActSpike] || ui.shopOpen || defuse.leaving() || !canDefuse()) {
         letDefuse();
         return;
     }
-    if (defuse.since < 0) {
-        defuse.since = 0;
+    if (defuse.hold(kStep)) {
         (hand == 2 ? knife : weapon).store(sound);
         if (settings.autoEquip > 0) pickStrongest();
         if (narrates()) narrator.say(sound, narration.defuse(spikeHere()->left()));
     }
-    defuse.since += kStep;
-    c.forward = c.side = 0;
-    c.jump = false;
-    c.crouch = true;
+    Defuse::still(c);
     spikeHere()->hold(Spike::kPlayer);
 }
 
 // The defuser goes down before the weapon comes back.
 void App::letDefuse() {
-    if (defuse.since < 0) return;
-    if (defuse.leaves < 0) defuse.leaves = 0;
-    else if ((defuse.leaves += kStep) >= SpikeView::kLeaves) dropDefuse();
+    if (defuse.letGo(kStep)) dropDefuse();
 }
 
 // "Auto-Equip Prioritizes: Strongest": the primary, or else the sidearm, comes back whatever was in the hand, after the spike and
@@ -63,7 +57,7 @@ void App::pickStrongest() {
 // The game draws what comes back with its instant equip: the short animation at double speed, ready in .15 to .25 s (.5 s on the
 // Operator).
 void App::dropDefuse(bool instant) {
-    if (std::exchange(defuse, {}).since < 0) return;
+    if (!defuse.drop()) return;
     spikeView.lowerHands();
     triggerReleased = false;
     (hand == 2 ? knife : weapon).unholster(instant ? Weapon::Draw::Instant : Weapon::Draw::Normal);
@@ -90,7 +84,7 @@ void App::seeSpike(bool runs) {
 }
 
 void App::hudSpike() {
-    if (const bool defuses = defuse.since >= 0 && defuse.leaves < 0; defuses || canDefuse()) {
+    if (const bool defuses = defuse.holds(); defuses || canDefuse()) {
         const auto& keys = settings.keys.t[ActSpike];
         gameHud.drawDefuse(keys[0] ? keys[0] : keys[1], defuses ? spikeHere()->progress() / Spike::kDefuse : -1);
     }
