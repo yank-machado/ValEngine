@@ -30,8 +30,7 @@ void App::drawMenu() {
         {"VIDEO", VideoPage, &App::videoPage}, {"AUDIO", AudioPage, &App::audioPage}};
     const bool playing = level.isMenu && page == MatchPage;
     kit.begin("menu", 0);  // the room is behind it; over a match, some of the match is still seen
-    showcase.coverWanted = kMenuCover;
-    showcase.room.aside = showcase.room.panels = showcase.room.platform = 0;
+    showcase.empty();
     std::vector<const char*> names;
     for (const Entry& e : kEntries) names.push_back(e.page == MatchPage && level.isMenu ? "PLAY" : e.name);
     if (kit.tabs(names, page)) ui.captureAction = -1;
@@ -73,7 +72,7 @@ void App::drawMenu() {
         shelf = seen.shelf;
     }
     const int current = page;
-    if (page != CollectionPage || (shelf.weapon.empty() && !shelf.agents)) showcase.behindWanted.clear();
+    if (page != CollectionPage || (shelf.weapon.empty() && !shelf.agents)) showcase.leaveSkin();
     kit.body(seen.key(), false, leaves ? float((time - leftAt) / kLeaves) : 0, keepsSubtabs);
     if (leaves) ImGui::BeginDisabled();
     (this->*(level.isMenu && page == MatchPage ? &App::playPage : kEntries[current].draw))();
