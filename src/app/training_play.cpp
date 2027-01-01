@@ -82,4 +82,5 @@ void App::watchTargets() {
 void App::trainingPage() {
     keepTraining();  // the match is stopped: what was done until here counts too
     trainingCharts.draw(training, subpage[TrainingTab]);
+    if (subpage[TrainingTab] == TrainingPage::kTaps) tapPage.draw(statsOf, weapon.ready() ? weapon.name() : std::string{});
 }

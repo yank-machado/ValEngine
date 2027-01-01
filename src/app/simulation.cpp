@@ -132,12 +132,15 @@ void App::simulate() {
     const double before = now();
     const World& world = level.world();
     int steps = 0;
+    const bool fires = alive && weaponInHand() && !ui.shopOpen && valid[ActFire];
     for (; stepTime >= kStep; stepTime -= kStep, steps++) {
         previousPlayer = player;
         c.jump = std::exchange(jumpRequested, false);
         const auto others = botsActive() ? bots.bodies() : std::vector<OtherBody>{};
         holdDefuse(c);
         Command pushed = c;
+        taps.step(alive ? settings.taps() : ShotTaps{}, c, fires, kStep);
+        taps.apply(pushed);
         pushAbilities(pushed, kStep);
         stepMovement(player, pushed, mov, world, kStep, &others);
         stepAbilities(pushed);
@@ -158,6 +161,7 @@ void App::lookAhead(Command c, const MovementSettings& mov) {
     shown = player;
     if (stepTime <= 0) return;
     c.jump = jumpRequested;
+    taps.apply(c);
     if (defuse.holds()) Defuse::still(c);
     const auto others = botsActive() ? bots.bodies() : std::vector<OtherBody>{};
     pushAbilities(c, float(stepTime));

@@ -49,7 +49,8 @@ void App::beginLog(const std::string& when) {
     first.flag("bots_shoot", mode->botRules(settings, true).shootBack && !level.isSkinsRange).flag("bots_armor", settings.botsArmor > 0).number("ammo", drill ? settings.drillAmmo : 1)
         .number("sens", settings.sens, 4).number("ads_sens", settings.adsSens, 4).number("scope_sens", settings.scopeSens, 4)
         .number("degrees_per_count", degreesPerCount(settings.sens, 1, 1), 6).number("fov", 103)
-        .list("resolution", {renderer.screenWidth(), renderer.screenHeight()}, 0).number("fps_limit", settings.gameFps).number("step_hz", 1 / kStep);
+        .list("resolution", {renderer.screenWidth(), renderer.screenHeight()}, 0).number("fps_limit", settings.gameFps).number("step_hz", 1 / kStep)
+        .list("counter_tap", {settings.counterTap, settings.counterDelay, settings.counterHold}, 0).list("crouch_tap", {settings.crouchTap, settings.crouchDelay, settings.crouchHold}, 0);
     r.log.open(when, first, time);
 }
 

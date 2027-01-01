@@ -86,6 +86,9 @@ out. They work with or without a drill, are in the options of the Match page, an
 The Progress page of the menu shows how your training goes: accuracy, headshots, reaction and time to kill in each session, of every drill
 and of the skins range. They are kept in `training.txt`, only on your computer.
 
+Its Taps tab measures the best wait and hold of a counter-strafe and of crouching in a spray, for each weapon, and can tap those keys for you inside the
+game ([how](docs/TAPS.md)).
+
 Some pieces of a map move or break, as in the game: on Ascent, the doors of A and B start open and F at their switch ("Use Object" in the
 Controls page) closes and opens them, bullets turn them red and then destroy them, and the plates in mid and the glass of A break. Each round puts everything back.
 
