@@ -38,7 +38,7 @@ struct Fit4 {
 struct Stability {
     bool exists = false;
     Curve falloff, error, vertical, lateral, recovery, descent;
-    std::array<Curve, 4> movement;
+    std::array<Curve, 5> movement;  // walking, running, in the air, crouched and on a rope
     Fit4 aError, aVertical, aLateral;
     Per4 power{1, 1, 1, 1}, stateSwap{1, 1, 1, 1};
     float fixedReturn = 0, swapChance = 0, bulletSwap = 0, swapTime = .1f, descentSum = 0, climb = 1e6f, tap = 1000,
@@ -134,4 +134,8 @@ const WeaponInfo* findWeapon(const std::string& name);
 // the ones of a category as the menus of the game show them: by price and, at the same price, the Warden first
 std::vector<const WeaponInfo*> weaponsOf(const std::string& category);
 // table of the 20 weapons saved by the extractor; empty if the file is missing or from another version
+// The numbers that can be read and changed by name; damage is the one up close. What has another name is ignored.
+std::map<std::string, float> plainStats(const WeaponStats& w);
+bool changesStat(const std::string& name);
+void changeStats(WeaponStats& w, const std::map<std::string, float>& to);
 std::map<std::string, WeaponStats> readStats(const std::filesystem::path& file);

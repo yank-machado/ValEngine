@@ -10,7 +10,8 @@ using CUE4Parse.UE4.Assets.Exports.Texture;
 static class Hud {
     const string Panels = "/Game/UI/InGame/HUD/", Shared = Panels + "Shared/Textures/", Feed = Panels
         + "KillCallout/KillFeed_Assists/Textures/", Vfx = "/Game/VFX/Textures/",
-        Charges = Shared + "AbilityCharges/TX_UI_AbilityCharge", Abilities = Panels + "Abilities/assets/NormalNew/TX_Hud_", Shipping = Panels + "Abilities/assets/ShippingIcons/", Keys = Panels + "AbiltyContainer/Prototype/assets/", Modes = "/Game/UI/Textures/GameModes/TX_UI_GameMode_";
+        Charges = Shared + "AbilityCharges/TX_UI_AbilityCharge", Abilities = Panels + "Abilities/assets/NormalNew/TX_Hud_", Shipping = Panels + "Abilities/assets/ShippingIcons/", Keys = Panels + "AbiltyContainer/Prototype/assets/", Modes = "/Game/UI/Textures/GameModes/TX_UI_GameMode_",
+        FreeForAll = Panels + "GameInfoHUD/FFA/Assets/TX_FFA";
     static readonly (string Name, string File)[] Drawings = [
         ("hit_side", Shared + "TX_ScreenHit_sides"), ("hit_bottom", Shared + "TX_ScreenHit_topBottom"),
         ("damage", Shared + "TX_HUD_DmgIndicator2"), ("threat", Shared + "TX_HUD_ThreatIndicator"),
@@ -51,6 +52,11 @@ static class Hud {
         ("chat_arrow", "/Game/UI/OutOfGame/MainMenu/Social/assets/TX_icon_chatNotPinned"),
         ("spike", "/Game/UI/Screens/Shared/Icons/Weapons/TX_Icon_Bomb_v2"),
         ("spike_planted", "/Game/UI/Screens/Shared/Icons/Weapons/TX_Icon_Bomb_v2_flipped"),
+        // the top of a deathmatch, and its announcements
+        ("ffa_card", FreeForAll + "PC_BG"), ("ffa_back", FreeForAll + "_AnnouncmentBGAlpha"),
+        ("ffa_color", FreeForAll + "_Announcment_PlayerColor"), ("ffa_border", FreeForAll + "_AnnouncmentBorder"),
+        ("ffa_band", Panels + "KillCallout/assets/TX_HUD_CombatReport_BarGradiant"),
+        ("mode:Deathmatch", Modes + "Cover_Deathmatch"),
         ("shop_frame", "/Game/UI/InGame/Shop/Assets/Textures/TX_UI_InGameShop_ScreenFrameOrnaments"),
         ("shop_side", "/Game/UI/InGame/Shop/Assets/Textures/TX_UI_Shop_ItemDetailOrnament"),
         ("shop_doll", "/Game/GameModes/_Core/StageLoadouts/Textures/TX_UI_WeaponDetailDoll"),
@@ -77,6 +83,8 @@ static class Hud {
         }
         images.Add(("gun:Knife", "/Game/UI/Screens/Shared/Icons/Weapons/icons/TX_Hud_Knife_Standard"));
         images.Add(("kill:Knife", Panels + "KillCallout/assets/TX_Hud_Knife_Standard_S"));
+        // the icon of DmgType_FallDamage
+        images.Add(("kill:Fall", Stats.Package(Stats.Value(Stats.Inheritance(Stats.Standard(game, "/Game/DamageTypesShared/DmgType_FallDamage")), "KillIcon.Texture"))!));
         foreach (var (file, feed, icon) in Weapon.Faces(game)) {
             images.Add(("agent:" + file, feed));
             images.Add(("face:" + file, icon));

@@ -1,6 +1,7 @@
 // The Collection, as in the main menu of the game: what each weapon wears, and the skins of the one that is open. It is the only place
 // where a skin is chosen, and choosing one never changes the weapon in the hand. The hands of the agent are here too.
 #include "app/app.h"
+#include "game/ui/language.h"
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -9,26 +10,26 @@
 namespace {
     // A skin with its variants: the first is the skin as it comes.
     struct Family {
-        std::string name;
+        std::string_view key;
         std::vector<const Skin*> looks;  // null: the common look of the weapon
+        const Skin* match = nullptr;
     };
 
-    std::string baseOf(const std::string& name) { return name.substr(0, name.find(" (Variant")); }
-
-    std::vector<Family> familiesOf(const std::vector<Skin>& skins) {
-        std::vector<Family> r{{"Standard", {nullptr}}};
-        for (const Skin& s : skins) {
-            const std::string base = baseOf(s.name);
-            const auto same = std::find_if(r.begin() + 1, r.end(), [&](const Family& f) { return f.name == base; });
-            if (same == r.end()) r.push_back({base, {&s}});
-            else same->looks.push_back(&s);
+    std::vector<Family> familiesOf(const std::vector<Skin>& skins, const SkinQuery& query, const std::string& equipped) {
+        std::vector<Family> result;
+        if (query.matches(nullptr)) result.push_back({"##standard", {nullptr}});
+        std::map<std::string_view, size_t> indices;
+        for (const Skin& skin : skins) {
+            const auto key = skin.family();
+            const auto [it, added] = indices.emplace(key, result.size());
+            if (added) result.push_back({key, {}});
+            Family& family = result[it->second];
+            family.looks.push_back(&skin);
+            // A colour search previews the matching variant. Keep the others selectable.
+            if ((!family.match || skin.color == equipped) && query.matches(&skin)) family.match = &skin;
         }
-        return r;
-    }
-
-    std::string upper(std::string t) {
-        for (char& c : t) c = char(std::toupper(static_cast<unsigned char>(c)));
-        return t;
+        std::erase_if(result, [](const Family& f) { return f.looks.front() && !f.match; });
+        return result;
     }
 
     std::string colorOf(const Skin* s) { return s ? s->color : ""; }
@@ -79,7 +80,7 @@ void App::collectionSlot(const std::string& name, ImVec2 at, ImVec2 size) {
         shelf = {name, skinInUse[name], false, ""};
         filter[0] = 0;
     }
-    collectionCard(at, size, name == kKnife ? "MELEE" : upper(name));
+    collectionCard(at, size, name == kKnife ? tr("MELEE") : upperCase(tr(name)));
     const float grown = kit.warm(1, 1.06f) - .04f * kit.held(), w = (size.x - 64) * grown, h = (size.y - 58) * grown;
     const ImVec2 middle{at.x + size.x / 2, at.y + size.y / 2 - 5};
     const HudImage* picture = pictures.of(name, colorOf(skin));
@@ -97,7 +98,7 @@ void App::collectionGrid() {
     const float room = kit.width() - 2 * kListX, gap = std::min(40.f, room * .02f), last = std::min(240.f, room * .15f);
     const float wide = std::min(300.f, (room - 4 * gap - last) / 4);
     float x = kit.center() - (4 * wide + 4 * gap + last) / 2;
-    const auto title = [&](const char* text, float middle, float y) { kit.middle(HudArt::Title, 25, {middle, y}, upper(text), MenuKit::cream()); };
+    const auto title = [&](const char* text, float middle, float y) { kit.middle(HudArt::Title, 25, {middle, y}, upperCase(tr(text)), MenuKit::cream()); };
     for (const auto& column : kColumns) {
         for (const Group& g : column) {
             title(g.category, x + wide / 2, g.y - 33);
@@ -114,7 +115,7 @@ void App::collectionGrid() {
     title("Agent", x + last / 2, 116);
     const ImVec2 at{x, 149}, size{last, 300};
     if (kit.zone("agent", at, size, nullptr, HudArt::GunHover, HudArt::GunSelect)) shelf = {"", "", true, agentInUse};
-    collectionCard(at, size, upper(agentName()));
+    collectionCard(at, size, upperCase(agentName()));
     kit.fit(kit.art.find("face:" + agentInUse), {at.x + 20, at.y + 30}, {size.x - 40, size.y - 70});
     title("Skins", x + last / 2, 497);
     collectionReading({x, 530}, last);
@@ -126,9 +127,9 @@ void App::collectionReading(ImVec2 at, float wide) {
     const ImVec2 size{wide, 52};
     if (extracting == 0) {
         const float part = extraction.total ? float(extraction.doneCount) / float(extraction.total) : 0;
-        std::string now = extraction.total ? std::to_string(extraction.doneCount) + " of " + std::to_string(extraction.total) + " skins" : "Listing the skins";
-        if (extraction.seconds > 60) now += ", " + std::to_string(extraction.seconds / 60) + " min left";
-        if (kit.button("STOP READING", at, size)) {
+        std::string now = extraction.total ? std::to_string(extraction.doneCount) + tr(" of ") + std::to_string(extraction.total) + tr(" skins") : tr("Listing the skins");
+        if (extraction.seconds > 60) now += ", " + std::to_string(extraction.seconds / 60) + tr(" min left");
+        if (kit.button(tr("STOP READING"), at, size)) {
             extractor.stop();
             extracting = -1;
         }
@@ -138,21 +139,26 @@ void App::collectionReading(ImVec2 at, float wide) {
         art.text(HudArt::Regular, 9.75f, {at.x, at.y + 12}, kit.shortened(HudArt::Regular, 9.75f, now, wide), MenuKit::cream(.75f));
         art.text(HudArt::Regular, 9, {at.x, at.y + 36}, kit.shortened(HudArt::Regular, 9, extraction.name, wide), MenuKit::cream(.5f));
     } else {
-        if (kit.button("READ ALL SKINS", at, size) || std::exchange(test.download, false)) {
+        if (kit.button(tr("READ ALL SKINS"), at, size) || std::exchange(test.download, false)) {
             extraction = {};
             extracting = extractor.init({"all", textOf(dataFolder)}) ? 0 : 2;
         }
         at.y += size.y + 10;
-        if (kit.button("DELETE SKINS READ", at, size, MenuKit::Look::Plain, !request.reading)) kit.ask("delete skins");
+        if (kit.button(tr("DELETE SKINS READ"), at, size, MenuKit::Look::Plain, !request.reading)) kit.ask("delete skins");
+        at.y += size.y + 10;
+        if (kit.button(tr("DELETE MAPS READ"), at, size, MenuKit::Look::Plain)) kit.ask("delete maps");
         const std::string text = !weaponNotice.empty() ? weaponNotice : extracting == 1
-            ? std::to_string(extraction.doneCount) + " of " + std::to_string(extraction.total) + " skins are ready." + (extraction.failures ? " Some failed: see extraction.log in the data folder." : "")
-            : extracting == 2 ? "The reading stopped. Read again to go on from where it was."
-            : "A skin is read from your VALORANT when you equip it. Reading all of them makes it instant, and takes 30 to 40 GB and about one hour.";
+            ? std::to_string(extraction.doneCount) + tr(" of ") + std::to_string(extraction.total) + tr(" skins are ready.") + (extraction.failures ? tr(" Some failed: see extraction.log in the data folder.") : "")
+            : extracting == 2 ? tr("The reading stopped. Read again to go on from where it was.")
+            : tr("A skin is read from your VALORANT when you equip it. Reading all of them makes it instant, and takes 30 to 40 GB and about one hour.");
         kit.paragraph(HudArt::Regular, 9.75f, {at.x, at.y + size.y + 16}, wide, text, MenuKit::cream(.6f));
     }
-    if (kit.confirm("delete skins", "DELETE THE SKINS READ",
-        "Deletes the skins of all weapons and of the melee from this PC. Each one is read again when you equip it, and everything goes back to the standard look. Maps, bots, kill banners and your settings stay.", "DELETE"))
+    if (kit.confirm("delete skins", tr("DELETE THE SKINS READ"),
+        tr("Deletes the skins of all weapons and of the melee from this PC. Each one is read again when you equip it, and everything goes back to the standard look. Maps, bots, kill banners and your settings stay."), tr("DELETE")))
         deleteAllSkins();
+    if (kit.confirm("delete maps", tr("DELETE THE MAPS READ"),
+        tr("Deletes the maps of the game from this PC. Ascent is read again by itself, and each of the others when you add it in Play. Your drills, skins and settings stay."), tr("DELETE")))
+        deleteAllMaps();
 }
 
 // A square of the list of skins: the weapon close by, tilted, with its grip in the middle.
@@ -200,45 +206,74 @@ void App::deleteAllSkins() {
     if (!skinInUse[held].empty()) use(held, "", false);
     skinInUse.clear();
     saveLoadout();
-    weaponNotice = std::to_string(gone) + " skins deleted." + (failed ? " " + std::to_string(failed) + " could not be deleted." : "");
+    weaponNotice = std::to_string(gone) + tr(" skins deleted.") + (failed ? " " + std::to_string(failed) + tr(" could not be deleted.") : "");
     extracting = -1;
     extraction = {};
+}
+
+void App::deleteAllMaps() {
+    chat.stopMap(time);
+    const auto [gone, failed] = mapReads.deleteAll(level.name);
+    weaponNotice = std::to_string(gone) + tr(" maps deleted.") + (mapReads.deletesLater() ? tr(" The one you are in goes when you leave it.") : "")
+        + (failed ? " " + std::to_string(failed) + tr(" could not be deleted.") : "");
 }
 
 void App::collectionSkins() {
     HudArt& art = kit.art;
     const std::string weaponName = shelf.weapon;
-    const std::vector<Family> families = familiesOf(skinsOf(weaponName));
     const std::string inUse = skinInUse[weaponName];
-
-    kit.typing(filter, sizeof filter, "Search", {kListX, 191}, {kListWide, 50}, 12, true);
+    const bool filtering = filter[0] != 0;
+    kit.typing(filter, sizeof filter, tr("Search"), {kListX, 191}, {kListWide - (filtering ? 104 : 0), 50}, 12, true);
+    if (filtering && kit.button("×##clear-filter", {kListX + kListWide - 46, 191}, {46, 50})) filter[0] = 0;
+    const bool changed = previousFilter != filter;
+    if (changed) {
+        previousFilter = filter;
+        ImGui::SetNextWindowScroll({0, 0});
+    }
+    const SkinQuery query(filter);
+    const auto families = familiesOf(skinsOf(weaponName), query, inUse);
+    if (filtering) kit.middle(HudArt::Medium, 12, {kListX + kListWide - 75, 216}, std::to_string(families.size()), MenuKit::cream(.8f));
     kit.beginArea("skins", {kListX, kListY}, {kListWide, kListEnd - kListY});
-    const ImGuiTextFilter wanted(filter);
     int n = 0;
-    const Family* open = &families[0];
+    const Family* open = nullptr;
     for (const Family& f : families) {
-        const bool isOpen = std::any_of(f.looks.begin(), f.looks.end(), [&](const Skin* s) { return colorOf(s) == shelf.color; });
-        if (isOpen) open = &f;
-        const bool passes = std::any_of(f.looks.begin(), f.looks.end(), [&](const Skin* s) { return wanted.PassFilter(s ? s->name.c_str() : "Standard"); });
-        if (!passes) continue;
+        const auto selected = std::find_if(f.looks.begin(), f.looks.end(), [&](const Skin* s) { return colorOf(s) == shelf.color; });
+        const bool isOpen = selected != f.looks.end();
+        if (isOpen) {
+            open = &f;
+            if (changed && *filter && f.match && !query.matches(*selected)) shelf.color = f.match->color;
+        }
         const ImVec2 at{kListX + float(n % 3) * kPitch, kit.areaTop() + float(n / 3) * kPitch};
         n++;
         if (!kit.shows(at.y, kSide)) continue;
-        // the variant in use speaks for its skin
-        const auto worn = std::find_if(f.looks.begin(), f.looks.end(), [&](const Skin* s) { return colorOf(s) == inUse; });
-        const Skin* look = worn != f.looks.end() ? *worn : f.looks[0];
-        ImGui::PushID(f.name.c_str());
+        const bool worn = std::any_of(f.looks.begin(), f.looks.end(), [&](const Skin* s) { return colorOf(s) == inUse; });
+        const Skin* look = f.match;
+        ImGui::PushID(f.key.data(), f.key.data() + f.key.size());
         bool over = false;
-        if (kit.zone("skin", at, {kSide, kSide}, &over, HudArt::GunHover, HudArt::MenuClick)) shelf.color = colorOf(look);
+        if (kit.zone("skin", at, {kSide, kSide}, &over, HudArt::GunHover, HudArt::MenuClick)) {
+            shelf.color = colorOf(look);
+            open = &f;
+        }
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+            ImGui::SetTooltip("%s", look ? look->displayName().c_str() : tr("Standard"));
         if (over && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && !request.reading && colorOf(look) != inUse) {
             say(HudArt::SkinEquip);
             use(weaponName, std::string(colorOf(look)), false);
         }
         ImGui::PopID();
-        collectionSquare(at, weaponName, look, isOpen, worn != f.looks.end());
+        collectionSquare(at, weaponName, look, isOpen, worn);
     }
     kit.endArea(std::max(1.f, float((n + 2) / 3) * kPitch - (kPitch - kSide)));
-    if (!n) art.text(HudArt::Regular, 10.5f, {kListX, kListY + 10}, "No skin with this name.", MenuKit::cream(.6f));
+    if (!n) {
+        showcase.leaveSkin();
+        const bool loading = skinTextReader.running() && needsSkinText(dataFolder / (weaponName + ".skins"));
+        art.text(HudArt::Regular, 10.5f, {kListX, kListY + 10}, loading ? tr("READING...") : tr("No skin with this name."), MenuKit::cream(.6f));
+        return;
+    }
+    if (!open) {
+        open = &families.front();
+        shelf.color = colorOf(open->match);
+    }
 
     // the skin being looked at
     const auto looked = std::find_if(open->looks.begin(), open->looks.end(), [&](const Skin* s) { return colorOf(s) == shelf.color; });
@@ -250,13 +285,16 @@ void App::collectionSkins() {
         const auto file = weaponFile(weaponName), look = skin ? skinFile(dataFolder, *skin) : std::filesystem::path();
         return {file, look, isCurrent(file) && (!skin || isCurrent(look, "TRAt"))};
     }, {kStageX, 262}, {stage, 536}, time, dt);
-    art.text(HudArt::Title, 33, {kStageX, 176}, upper(open->name), MenuKit::cream());
-    if (skin && skin->name.size() > open->name.size() + 3)
-        art.text(HudArt::Medium, 12, {kStageX + 2, 232}, upper(skin->name.substr(open->name.size() + 2, skin->name.size() - open->name.size() - 3)), MenuKit::cream(.6f));
+    const auto title = upperCase(skin ? std::string(skin->title()) : tr("Standard"));
+    const float width = art.measure(HudArt::Title, 33, title).x;
+    const float points = width > stage ? 33 * stage / width : 33;
+    art.text(HudArt::Title, points, {kStageX, 176}, title, MenuKit::cream());
+    if (skin && !skin->variantName().empty())
+        art.text(HudArt::Medium, 12, {kStageX + 2, 232}, upperCase(std::string(skin->variantName())), MenuKit::cream(.6f));
 
     if (open->looks.size() > 1) {
         constexpr float kSquare = 60, kApart = 10, kTop = 893;
-        art.text(HudArt::Medium, 12, {kStageX, 858}, "VARIANTS", MenuKit::cream());
+        art.text(HudArt::Medium, 12, {kStageX, 858}, tr("VARIANTS"), MenuKit::cream());
         for (size_t k = 0; k < open->looks.size(); k++) {
             const std::string its = colorOf(open->looks[k]);
             const ImVec2 at{kStageX + float(k) * (kSquare + kApart), kTop};
@@ -275,15 +313,16 @@ void App::collectionSkins() {
     const ImVec2 size{220, 52}, at{kit.width() - 126 - size.x, kListEnd - size.y};
     const bool isWorn = color == inUse;
     if (request.reading) {
-        kit.button("READING...", at, size, MenuKit::Look::Plain, false);
+        kit.button(tr("READING..."), at, size, MenuKit::Look::Plain, false);
         std::string step;
         for (const auto& l : reader.log())
             if (const std::string now = screenLogLine(l); !now.empty()) step = now;
-        const std::string what = "Reading " + (request.skinName.empty() ? request.weapon : request.skinName) + " from your VALORANT, only the first time.";
+        const Skin* pending = request.color.empty() ? nullptr : findSkin(request.weapon, request.color);
+        const std::string what = tr("Reading ") + (pending ? pending->displayName() : tr(request.weapon)) + tr(" from your VALORANT, only the first time.");
         art.text(HudArt::Regular, 9.75f, {kStageX, 978}, what, MenuKit::cream(.8f));
         art.text(HudArt::Regular, 9, {kStageX, 1000}, kit.shortened(HudArt::Regular, 9, step, stage), MenuKit::cream(.5f));
     } else {
-        if (kit.button(isWorn ? "EQUIPPED" : "EQUIP", at, size, isWorn ? MenuKit::Look::Plain : MenuKit::Look::Main, !isWorn, HudArt::SkinEquip)) use(weaponName, color, false);
+        if (kit.button(isWorn ? tr("EQUIPPED") : tr("EQUIP"), at, size, isWorn ? MenuKit::Look::Plain : MenuKit::Look::Main, !isWorn, HudArt::SkinEquip)) use(weaponName, color, false);
         if (!weaponNotice.empty()) art.text(HudArt::Regular, 9.75f, {kStageX, 978}, weaponNotice, MenuKit::red());
     }
 }
@@ -300,7 +339,7 @@ void App::collectionAgents() {
     std::string name;
     for (const Agent& a : agents) {
         const bool isOpen = a.file == shelf.agent;
-        if (isOpen) name = a.name;
+        if (isOpen) name = tr(a.name);
         const ImVec2 at{kListX + float(n % 3) * kPitch, kit.areaTop() + float(n / 3) * kPitch};
         n++;
         if (!kit.shows(at.y, kSide)) continue;
@@ -312,14 +351,14 @@ void App::collectionAgents() {
     }
     kit.endArea(std::max(1.f, float((n + 2) / 3) * kPitch - (kPitch - kSide)));
     if (agents.empty())
-        kit.paragraph(HudArt::Regular, 10.5f, {kListX, 201}, kListWide, readings.isReading(GameData::Hands) ? "Reading the agents from your VALORANT."
-            : "The agents could not be read. See hands.log in the data folder.", MenuKit::cream(.7f));
+        kit.paragraph(HudArt::Regular, 10.5f, {kListX, 201}, kListWide, readings.isReading(GameData::Hands) ? tr("Reading the agents from your VALORANT.")
+            : tr("The agents could not be read. See hands.log in the data folder."), MenuKit::cream(.7f));
     else {
-        art.text(HudArt::Title, 33, {kStageX, 176}, upper(name), MenuKit::cream());
+        art.text(HudArt::Title, 33, {kStageX, 176}, upperCase(name), MenuKit::cream());
         kit.fit(art.find("face:" + shelf.agent), {kStageX, 280}, {stage, 500});
-        art.text(HudArt::Regular, 10.5f, {kStageX, 917}, "The hands that hold your weapons, and the sound of your steps.", MenuKit::cream(.6f));
+        art.text(HudArt::Regular, 10.5f, {kStageX, 917}, tr("The hands that hold your weapons, and the sound of your steps."), MenuKit::cream(.6f));
         const bool isWorn = shelf.agent == agentInUse, waits = handsLoad.valid();
-        if (kit.button(isWorn ? "EQUIPPED" : waits ? "LOADING..." : "EQUIP", {kit.width() - 126 - 220, kListEnd - 52}, {220, 52},
+        if (kit.button(isWorn ? tr("EQUIPPED") : waits ? tr("LOADING...") : tr("EQUIP"), {kit.width() - 126 - 220, kListEnd - 52}, {220, 52},
             isWorn || waits ? MenuKit::Look::Plain : MenuKit::Look::Main, !isWorn && !waits, HudArt::AgentChoose)) useHands(shelf.agent);
     }
 }

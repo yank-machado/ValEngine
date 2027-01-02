@@ -1,0 +1,9 @@
+name = Example
+author = ValEngine
+version = 1.0
+about = A panel with your kills, your accuracy and your best streak. Its code is short and explained, to copy and change.
+api = 1
+
+key show = Show or hide the panel | F7
+choice side = Side of the screen | Right | Left, Right
+switch best = Best streak | on

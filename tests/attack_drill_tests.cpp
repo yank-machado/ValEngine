@@ -1,5 +1,6 @@
 #include "game/drills/attack_drill.h"
 #include "game/modes/ranks.h"
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <map>
@@ -599,6 +600,36 @@ int main() {
         verifies("with no time left nobody goes, and it explodes", float(k.drill.end() == AttackDrill::End::Exploded && k.drill.score()->first == 1), 1, 1);
         k.run(6.5f);
         verifies("   and starts again", float(k.drill.over()), 1, 1);
+    }
+
+    // Running and shooting around them: with "still" nobody leaves the mark, and they shoot all the same.
+    for (const bool still : {false, true}) {
+        DrillPlan calm = p;
+        calm.spike.reset();
+        calm.defense = false;
+        calm.seconds = 0;
+        calm.few = calm.many = 100;
+        calm.still = still;
+        for (DrillSpot& spot : calm.spots) spot.opens.reset();
+        int left = 0, shots = 0;
+        for (unsigned seed = 1; seed <= 12; seed++) {
+            Match t(calm, m, seed);
+            t.run(4);
+            std::vector<Vec3> at;
+            for (const Bot& b : t.bots.list) at.push_back(b.j.pos);
+            std::vector<float> far(at.size());
+            for (int k = 0; k < 20; k++) {
+                t.player.vel = {0, k % 2 ? 500.f : -500.f, 0};
+                t.player.pos.y += k % 2 ? 250.f : -250.f;
+                if (k % 3 == 0) t.drill.heard(t.player.pos);
+                t.run(.5f);
+                for (size_t i = 0; i < at.size(); i++) far[i] = std::max(far[i], std::hypot(t.bots.list[i].j.pos.x - at[i].x, t.bots.list[i].j.pos.y - at[i].y));
+            }
+            left += int(std::count_if(far.begin(), far.end(), [](float d) { return d > 5; }));
+            shots += t.shots;
+        }
+        verifies(still ? "standing still, nobody leaves the mark" : "free to move, many leave their marks", float(left), still ? 0.f : 10.f, still ? 0.f : 1e6f);
+        verifies("   and they shoot", float(shots), 20, 1e6f);
     }
 
     std::printf("%d failure(s)\n", failures);

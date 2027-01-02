@@ -1,4 +1,6 @@
 #include "app/app.h"
+#include "game/modes/ranks.h"
+#include "game/ui/language.h"
 #include "app/hud_style.h"
 #include "engine/render/shader.h"
 #include <algorithm>
@@ -20,16 +22,26 @@ static Refresher& refresherOf(Program& p, const std::filesystem::path& data) {
     return *p.refresher;
 }
 
+static MapReads& mapReadsOf(Program& p, const std::filesystem::path& data) {
+    if (!p.mapReads) p.mapReads = std::make_unique<MapReads>(data);
+    return *p.mapReads;
+}
+
 App::App(Options o, Program& p)
-    : options(std::move(o)), test(options.test), program(p), renderer(p.renderer), dataFolder(std::filesystem::path(options.map).parent_path()),
-      reader(dataFolder), extractor(extractorOf(p, dataFolder)), readings(dataFolder), extraction(p.extraction), extracting(p.extracting),
-      refresher(refresherOf(p, dataFolder)), impactsFile(dataPath(dataFolder, GameData::Impacts)), spikeFile(dataPath(dataFolder, GameData::Spike)),
+    : options(std::move(o)), test(options.test), program(p), renderer(p.renderer),
+      dataFolder(options.preview ? (test.on ? test.folder : options.exe.parent_path()) / L"preview" : std::filesystem::path(options.map).parent_path()),
+      reader(dataFolder), skinTextReader(dataFolder, L"skin-text.log"), extractor(extractorOf(p, dataFolder)), readings(dataFolder), extraction(p.extraction), extracting(p.extracting),
+      refresher(refresherOf(p, dataFolder)), mapReads(mapReadsOf(p, dataFolder)), impactsFile(dataPath(dataFolder, GameData::Impacts)), spikeFile(dataPath(dataFolder, GameData::Spike)),
       surfacesFolder(dataPath(dataFolder, GameData::Surfaces)), narrator(dataPath(dataFolder, GameData::Voices)),
       statsFile(dataPath(dataFolder, GameData::Stats)), bannersFolder(dataPath(dataFolder, GameData::Banners)), hudFile(dataPath(dataFolder, GameData::Hud)),
       handsFolder(dataPath(dataFolder, GameData::Hands)) {}
 
 void App::message(const std::string& text, const char* title, UINT icon) const {
-    if (!test.on) MessageBoxA(window, text.c_str(), title, icon);
+    if (!test.on) MessageBoxW(window, windowText(text).c_str(), windowText(tr(title)).c_str(), icon);
+}
+
+void App::selectLanguage() {
+    setLanguage(hud::canDisplay(settings.language) ? settings.language : Language::English);
 }
 
 int App::run(HINSTANCE instance) {
@@ -41,20 +53,32 @@ int App::run(HINSTANCE instance) {
         _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
         SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS);
     }
-    settingsFile = (options.exe.parent_path() / "settings.ini").string();
+    if (options.preview) {
+        std::error_code e;
+        std::filesystem::create_directories(dataFolder, e);
+    }
+    settingsFile = (options.preview ? dataFolder : options.exe.parent_path()) / "settings.ini";
     if (!test.on) loadSettings(settings, settingsFile);
     else {
+        settings.language = languageFor(test.language);  // reproducible screenshots and logs
         settings.gameFps = settings.menuFps = test.fps;
         settings.resolutionWidth = test.resolution[0];
         settings.resolutionHeight = test.resolution[1];
         settings.renderScale = test.renderScale;
         settings.trueStretch = test.trueStretch;
     }
+    selectLanguage();
     keepShaders(dataFolder / L"shaders");
     if (!openWindow(instance)) return 1;
     showScreen();
     if (hasCurrent(dataFolder, GameData::Hud)) loadHud();
     buildLevel(level, options.map);
+    if (options.preview) {
+        level.name = L"ValEngine";
+        page = GeneralPage;
+        ui.menuOpen = true;
+    }
+    mapReads.enter(level.name);
     if (!setup()) {
         close();
         return 0;
@@ -75,27 +99,55 @@ int App::run(HINSTANCE instance) {
     if (test.on) testSettings();
     startTraining();
     restartBots();
-    if (test.on && !test.drill.empty()) {
-        const auto file = drillsFolder() / (test.drill + ".drill");
-        placeCamera();
-        test.editor ? editDrill(file) : playDrill(file);
-    }
-    if (!options.drill.empty() && level.hasMap) {
-        placeCamera();
-        playDrill(options.drill);
-    }
-    if (options.horde && level.hasMap) {
-        placeCamera();
-        playHorde(false);
-    }
     startReaders();
     connectCombat();
     hands = !test.on || !test.keys.empty() || test.mouse || test.mouseDown;
     startClock();
     startChat();
+    startMods();
+    if (test.on && !test.drill.empty()) {
+        const auto file = drillsFolder() / (test.drill + ".drill");
+        placeCamera();
+        test.editor ? editDrill(file) : playDrill(file);
+        startClock();
+    }
+    if (!options.drill.empty() && level.hasMap) {
+        placeCamera();
+        playDrill(options.drill);
+        startClock();
+    }
+    if (options.horde && level.hasMap) {
+        placeCamera();
+        playHorde(false);
+        startClock();
+    }
+    if ((options.deathmatch || test.deathmatch > 0) && level.hasMap) {
+        placeCamera();
+        if (test.deathmatch > 0) settings.deathmatchGoal = float(test.deathmatch), settings.botsEnabled = 1;
+        if (test.deathmatchRank >= 0) settings.botsRank = float(std::min(test.deathmatchRank, int(kRanks.size()) - 1));
+        playDeathmatch();
+        startClock();
+    }
     measures.openingMs = (now() - asked) * 1000;
-    while (!ui.quit)
+    bool chineseInput = inChinese();
+    while (!ui.quit) {
+        const Language language = settings.language;
         if (!frame()) break;
+        if (language != settings.language) {
+            // Rebuild between frames, when the atlas is unlocked. Keep the loaded HUD pack.
+            selectLanguage();
+            ImGui::GetIO().Fonts->Clear();  // the picture too: over the old letters, the new ones get specks
+            hud::loadFonts();
+            if (gameHud.art.ready()) gameHud.art.loadFonts();
+            chineseInput = inChinese();
+        }
+        // In English only the search field needs Chinese glyphs, and only after Han input.
+        if (!chineseInput && filter[0] && gameHud.art.ready()
+            && std::string_view(filter).find_first_of("\xe3\xe4\xe5\xe6\xe7\xe8\xe9") != std::string_view::npos) {
+            hud::mergeChinese(32, false, gameHud.art.font(HudArt::Regular));
+            chineseInput = true;
+        }
+    }
     close();
     return 0;
 }
@@ -106,7 +158,7 @@ bool App::openWindow(HINSTANCE instance) {
     if (isFirst) {
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         ui.renderer = &renderer;
-        window = program.window = createWindow(instance, !test.on || test.fullscreen);
+        window = program.window = createWindow(instance, test.on ? test.fullscreen : !options.preview);
         if (!window || !renderer.init(window)) {
             message(renderer.error(), "Video error", MB_ICONERROR);
             return false;
@@ -124,8 +176,6 @@ bool App::openWindow(HINSTANCE instance) {
     ImGui::GetIO().IniFilename = nullptr;
     dpi = float(GetDpiForWindow(window)) / 96;
     MenuKit::style(dpi);
-    ImGui::GetIO().Fonts->AddFontFromFileTTF("C:\\Windows\\Fonts\\segoeui.ttf", 16);
-    hud::mergeSymbols(16);  // names of songs
     hud::loadFonts();
     ImGui_ImplWin32_Init(window);
     ImGui_ImplDX11_Init(renderer.dev(), renderer.ctx());
@@ -159,7 +209,7 @@ bool App::loadLevel() {
         std::string error;
         const bool isRead = loadLevelFile(level, error);
         loadingDone = loadingDone + .4f;
-        if (!isRead || !scene.init(renderer, level.map, error)) {
+        if (!isRead || !scene.init(renderer, level.map, error, &level.air)) {
             level.hasMap = false;
             if (test.on) std::ofstream(test.folder / L"measurement.txt") << "ERROR " << error << '\n';
             message(error, "Map not loaded", MB_ICONERROR);
@@ -167,7 +217,11 @@ bool App::loadLevel() {
         }
         if (level.hasMap) {
             startFromMap(level);
+            ambience.open(std::filesystem::path(level.file).replace_extension(L".amb").wstring());
             findWays();
+            portals.init(level.map);
+            mapUse.init(&level.map, &parts.rules());
+            bots.uses = &mapUse;
         }
         dropDrawnMap();
     }
@@ -202,17 +256,28 @@ bool App::startRhythm() {
     return true;
 }
 
-// Walking the whole map takes a moment: it goes on behind, over a copy, since the pieces of the map move meanwhile.
+// Walking the whole map takes a moment: it goes on behind, over a copy, since the pieces of the map move meanwhile. In it every door is open
+// and nothing that breaks is there: who gets to one opens it or breaks it (MapUse).
 void App::findWays() {
-    ways = std::async(std::launch::async, [world = level.world(), start = level.start.pos]() -> std::shared_ptr<const Ways> {
+    World world = level.world();
+    for (size_t k = 0; k < level.map.parts.size(); k++) {
+        const PartCpu& p = level.map.parts[k];
+        world.movePart(int(k), p.opens, p.turns != 0 || (dot(p.opens, p.opens) <= 0 && p.life > 0));
+    }
+    ways = std::async(std::launch::async, [world = std::move(world), start = level.start.pos, aids = WayAids{level.map.portals, level.map.ropes}]()
+        -> std::shared_ptr<const Ways> {
         auto r = std::make_shared<Ways>();
-        r->find(world, {start});
+        r->find(world, {start}, aids);
         return r;
     }).share();
 }
 
 // What the scene already has does not stay in memory twice.
 void App::dropDrawnMap() {
+    auto& points = mods.bridge.pointsOf;
+    points.objects.take(level.map);
+    points.objects.read = [this](int piece) { return scene.corners(renderer.ctx(), piece); };
+    points.newMap();
     level.map.textures.clear();
     level.map.meshes.clear();
     level.map.pieces.clear();
@@ -297,12 +362,15 @@ bool App::frame() {
     showScreen();
     advanceClock();
     pollReaders();
-    pollUpdater();
+    if (!options.preview) pollUpdater();
     pollSpike();
     pollAbilities();
     pollWeapons();
     // in a drill, the end of the round is what brings the player back
-    if (playing() && (drill ? drill->over() : life <= 0 && time - diedAt > mode->respawnDelay())) respawn();
+    if (Deathmatch* d = playing() ? deathmatch() : nullptr) {
+        if (d->over()) restartDrill(), d->skipCountdown();
+        else if (d->mayReturn()) returnToMatch();
+    } else if (playing() && (drill ? drill->over() : life <= 0 && time - diedAt > mode->respawnDelay())) respawn();
     alive = life > 0;
     // The menus change what is open during the frame; the decisions of this frame use what was open at its start.
     const bool isPlaying = playing();
@@ -336,12 +404,16 @@ bool App::frame() {
     if (isPlaying && !editor) updateWeapons();
     else triggerReleased = false;  // the click on "Resume" does not become a shot
     if (isPlaying) updatePixels();
+    if (isPlaying) stepDeathmatch();
     seeSpike(isPlaying && drill && drill->wait() <= 0);
     if (rhythm) rhythmKills();
     if (drill) drillKills();
     if (isPlaying && (drill || !ui.shopOpen)) narrate();
     if (test.on) testSequence();
     updateChat();
+    parts.follow(camera.eye, [this](const Vec3& from) { return sideOf(from, camera.eye); });
+    ambience.update(sound, hasSound && level.hasMap && !level.isBackdrop && !level.isMenu && !editor, camera.eye,
+        [this](const Vec3& from) { return sideOf(from, camera.eye); }, time, dt);
     sound.update(test.on ? test.volume : settings.volume);
     menuSounds();
     if (test.on) testSound();
@@ -371,10 +443,11 @@ bool App::frame() {
     if (test.on) {
         testMatch();
         testStrip();
+        testTour();
         testFinish();
     }
     if (!record.picture.empty()) renderer.saveBmp(std::exchange(record.picture, {}).wstring());
-    if (renderer.present()) {
+    if (renderer.present(settings.vsync > 0)) {
         record.latency = (now() - inputAt) * 1000;
         return true;
     }
@@ -387,9 +460,10 @@ void App::close() {
     keepTraining();
     endLog();
     sound.muteAll();
+    closeMods();
     if (!ui.unattended) ClipCursor(nullptr);
     const bool saved = test.on || saveSettings(settings, settingsFile);
-    if (!saved) MessageBoxW(window, L"Could not save the settings.", L"ValEngine", MB_ICONWARNING);
+    if (!saved) message(tr("Could not save the settings."), "ValEngine", MB_ICONWARNING);
     ui.ready = false;
     rhythm.reset();  // its canvas uses the interface
     ImGui_ImplDX11_Shutdown();

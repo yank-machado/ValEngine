@@ -1,5 +1,6 @@
 // The abilities between the life and the ammo: Widget_Abilities, with one Widget_Ability_Standard for each.
 #include "app/game_hud/game_hud.h"
+#include "game/ui/language.h"
 #include "app/game_hud/key_icon.h"
 #include "game/settings/keys.h"
 #include <algorithm>
@@ -59,7 +60,7 @@ void GameHud::drawAbilities(const Abilities& a) {
                 c <= (last && s.ready ? s.most : s.charges) ? kCharged : kEmpty);
         if (s.key == VK_LBUTTON || s.key == VK_RBUTTON || s.key == VK_MBUTTON || s.key >= kWheelUp)
             keyIcon::draw(art, s.key, {x - keyIcon::kHeight / 2, kEnds - kKeyUp - keyIcon::kHeight / 2});
-        else art.centered(HudArt::Regular, 10, {x, kEnds - kKeyUp}, keyName(s.key), {});
+        else art.centered(HudArt::Regular, 10, {x, kEnds - kKeyUp}, tr(keyName(s.key)), {});
         art.flipbook("ability_front", {left - 3.5f, 953.37f}, {whole + 9, 102.63f}, {.1333f, .5412f, .3961f}, 4, 4, float((now_ - f.front) / kFlash));
         if (s.held) {
             const auto does = [&](int n) { return art.find("prompt:" + a.agent + ':' + std::to_string(k) + ':' + std::to_string(n)); };
@@ -89,5 +90,5 @@ void GameHud::drawAbilities(const Abilities& a) {
     for (const float x : {at.x, at.x + kWide - 1}) art.rect({x, at.y}, {1, kHigh}, {});
     art.rect({at.x + kInside, at.y + kInside}, {kWide - 2 * kInside, kHigh - 2 * kInside}, {1, 1, 1, .2f});
     art.rect({at.x + kInside, at.y + kInside}, {(kWide - 2 * kInside) * a.left, kHigh - 2 * kInside}, kTime);
-    art.centered(HudArt::Regular, 8, {at.x + kWide / 2, at.y + kHigh + 10}, a.leftText, HudColor{1, 1, 1, .5f});
+    art.centered(HudArt::Regular, 8, {at.x + kWide / 2, at.y + kHigh + 10}, tr(a.leftText), HudColor{1, 1, 1, .5f});
 }

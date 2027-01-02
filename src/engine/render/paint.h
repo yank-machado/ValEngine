@@ -85,6 +85,10 @@ struct PaintFrame {
     }
 };
 
+// The block of the camera that the programs of the game read.
+void paintCamera(const PaintFrame& q, float v[256][4]);
+float paintTime();  // the seconds they see in it
+
 class Paints {
 public:
     void init(ID3D11Device* d);

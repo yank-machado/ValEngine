@@ -1,5 +1,4 @@
 #include "game/maps/level.h"
-#include "engine/assets/puddles.h"
 #include <cmath>
 #include <filesystem>
 #include <iterator>
@@ -118,12 +117,15 @@ bool loadLevelFile(Level& level, std::string& error) {
     if (level.hasMap && level.isBackdrop) placeSky(level.map);
     else if (level.hasMap && level.air.load(std::filesystem::path(level.file).replace_extension(L".air").wstring()))
         level.air.scale(level.map.indirectLight);
-    if (level.hasMap && !level.isBackdrop) level.puddles = findPuddles(level.map);
     return level.hasMap;
 }
 
 void startFromMap(Level& level) {
     if (level.map.spawnPoints.empty()) return;
-    level.start.pos = level.map.spawnPoints[0].pos;
+    // they stand a little over the floor
+    constexpr float kOver = 50, kUnder = 300;
+    Vec3& at = level.start.pos = level.map.spawnPoints[0].pos;
+    if (const RayHit floor = level.world().raycast(at + Vec3{0, 0, kOver}, at - Vec3{0, 0, kUnder}, true); floor.found)
+        at.z += kOver - (kOver + kUnder) * floor.t;
     level.startYaw = level.map.spawnPoints[0].yaw;
 }

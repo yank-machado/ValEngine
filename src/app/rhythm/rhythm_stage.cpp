@@ -1,4 +1,6 @@
 #include "app/rhythm/rhythm_stage.h"
+#include "game/ui/language.h"
+#include "app/file_picker.h"
 #include "app/hud_style.h"
 #include "app/window.h"
 #include "game/ui/countdown.h"
@@ -21,17 +23,6 @@ namespace {
     constexpr float kMusicGain = .5f;
 
     float musicGain(float slider) { return kMusicGain * slider * slider; }
-
-    // To the Recycle Bin, never for good without Windows asking.
-    bool recycle(const std::filesystem::path& file) {
-        std::wstring names = file.wstring();
-        names.push_back(0);
-        SHFILEOPSTRUCTW op{};
-        op.wFunc = FO_DELETE;
-        op.pFrom = names.c_str();
-        op.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI | FOF_WANTNUKEWARNING;
-        return SHFileOperationW(&op) == 0 && !op.fAnyOperationsAborted;
-    }
 }
 
 bool RhythmStage::init(Renderer& renderer, const WallScreen& wall, const std::filesystem::path& folder, HWND window,
@@ -247,7 +238,7 @@ void RhythmStage::createSong(const std::filesystem::path& video) {
     m.video = video;
     const auto file = home / (home.filename().wstring() + kExtension);
     if (!saveBeatmap(file, m)) {
-        notice_ = "The beatmap could not be saved in " + textOf(folder_);
+        notice_ = tr("The beatmap could not be saved in ") + textOf(folder_);
         return;
     }
     listSongs();
@@ -263,7 +254,7 @@ void RhythmStage::copySong(const std::filesystem::path& file) {
     do fresh = file.parent_path() / (file.stem().wstring() + L" " + std::to_wstring(n++) + kExtension);
     while (std::filesystem::exists(fresh, e));
     m.title += " " + std::to_string(n - 1);
-    if (!saveBeatmap(fresh, m)) notice_ = "The copy could not be saved";
+    if (!saveBeatmap(fresh, m)) notice_ = tr("The copy could not be saved");
     listSongs();
 }
 
@@ -286,9 +277,9 @@ void RhythmStage::deleteSong() {
         map_ = {};
         file_.clear();
     }
-    if (!recycle(toDelete_.file)) notice_ = "The beatmap could not be deleted";
+    if (!recycle(toDelete_.file)) notice_ = tr("The beatmap could not be deleted");
     else {
-        if (withVideo && !recycle(toDelete_.video)) notice_ = "The video could not be deleted";
+        if (withVideo && !recycle(toDelete_.video)) notice_ = tr("The video could not be deleted");
         std::error_code e;  // the folder of the song only goes away when nothing is left in it
         const auto home = toDelete_.file.parent_path();
         if (home != folder_) std::filesystem::remove(home, e);
@@ -326,8 +317,8 @@ bool RhythmStage::drawEditor(Renderer& renderer, MenuKit& kit, Settings& setting
 bool RhythmStage::drawSongs(MenuKit& kit, Settings& settings) {
     // files put in the folder by hand show up by themselves
     if (ImGui::GetTime() - listedAt_ > 2 && !ImGui::IsAnyItemActive()) listSongs();
-    if (kit.side("NEW SONG FROM A VIDEO")) picker_.open(window_);
-    if (kit.side("OPEN THE FOLDER")) {
+    if (kit.side(tr("NEW SONG FROM A VIDEO"))) picker_.open(window_);
+    if (kit.side(tr("OPEN THE FOLDER"))) {
         std::error_code e;
         std::filesystem::create_directories(folder_, e);
         if (!ui.unattended) ShellExecuteW(nullptr, L"open", folder_.c_str(), nullptr, nullptr, SW_SHOW);
@@ -337,15 +328,15 @@ bool RhythmStage::drawSongs(MenuKit& kit, Settings& settings) {
     std::filesystem::path toPlay, toEdit, toCopy;
     const ImGuiTextFilter filter(filter_);
     kit.beginList("songs", MenuKit::kUnderSubtabs);
-    kit.section("SONGS");
-    if (songs_.empty()) kit.note("No songs yet. Choose an MP4 video and place the orbs over it, or put .beatmap files in the folder.");
+    kit.section(tr("SONGS"));
+    if (songs_.empty()) kit.note(tr("No songs yet. Choose an MP4 video and place the orbs over it, or put .beatmap files in the folder."));
     for (const Song& s : songs_) {
         const std::string where = textOf(s.file.lexically_relative(folder_));
         if (!filter.PassFilter((s.title + " " + where).c_str())) continue;
         ImGui::PushID(where.c_str());
-        const std::string detail = !s.error.empty() ? "cannot be read" : !s.hasVideo ? "video not found" : std::to_string(s.orbs) + " orbs";
+        const std::string detail = !s.error.empty() ? tr("cannot be read") : !s.hasVideo ? tr("video not found") : std::to_string(s.orbs) + tr(" orbs");
         const unsigned off = !s.error.empty() ? 7 : !s.hasVideo ? 1 : 0;
-        switch (kit.actions(s.title, detail, {"PLAY", "EDIT", "COPY", "DELETE"}, off)) {
+        switch (kit.actions(s.title, detail, {tr("PLAY"), tr("EDIT"), tr("COPY"), tr("DELETE")}, off)) {
             case 0: toPlay = s.file; break;
             case 1: toEdit = s.file; break;
             case 2: toCopy = s.file; break;
@@ -356,13 +347,13 @@ bool RhythmStage::drawSongs(MenuKit& kit, Settings& settings) {
         }
         ImGui::PopID();
     }
-    kit.section("WHILE PLAYING");
-    kit.onOff("Show the Video", settings.musicVideo);
-    kit.onOff("Kill Banner on Each Perfect", settings.musicBanner);
+    kit.section(tr("WHILE PLAYING"));
+    kit.onOff(tr("Show the Video"), settings.musicVideo);
+    kit.onOff(tr("Kill Banner on Each Perfect"), settings.musicBanner);
     kit.endList();
     const bool owns = !toDelete_.file.empty() && ownsVideo(toDelete_);
-    if (kit.confirm("delete song", "DELETE SONG", "Delete \"" + toDelete_.title + "\"? It goes to the Recycle Bin." + (owns ? "" : " The video file is kept."), "DELETE",
-        owns ? "Delete its video in the beatmaps folder too" : nullptr, &deletesVideo_)) deleteSong();
+    if (kit.confirm("delete song", tr("DELETE SONG"), tr("Delete \"") + toDelete_.title + tr("\"? It goes to the Recycle Bin.") + (owns ? "" : tr(" The video file is kept.")), tr("DELETE"),
+        owns ? tr("Delete its video in the beatmaps folder too") : nullptr, &deletesVideo_)) deleteSong();
     if (!toCopy.empty()) copySong(toCopy);
     if (!toEdit.empty()) edit(toEdit);
     if (toPlay.empty() || !open(toPlay)) return false;
@@ -465,10 +456,10 @@ void RhythmStage::drawResults(float dpi) const {
     const float middle = screen.x / 2, top = std::max(screen.y * .5f - 240 * dpi, screen.y * .133f + 50 * dpi);
     drawScore({middle, top}, 84 * dpi);
     const auto count = [&](Judgement j) { return std::to_string(game_.count(j)); };
-    hud::drawStats({middle, top + 100 * dpi}, {{std::to_string(game_.bestCombo), "Best combo", hud::kRed},
-        {count(Judgement::Perfect), "Perfect", hud::kGold}, {count(Judgement::Ok), "Ok", hud::kBlue},
-        {count(Judgement::Miss), "Miss", hud::kLilac}}, 44 * dpi, 130 * dpi, 17 * dpi);
-    hud::draw(hud::Font::Text, {middle, top + 196 * dpi}, 17 * dpi, hud::kPale, "Reload key: play again     Esc: songs");
+    hud::drawStats({middle, top + 100 * dpi}, {{std::to_string(game_.bestCombo), tr("Best combo"), hud::kRed},
+        {count(Judgement::Perfect), tr("Perfect"), hud::kGold}, {count(Judgement::Ok), tr("Ok"), hud::kBlue},
+        {count(Judgement::Miss), tr("Miss"), hud::kLilac}}, 44 * dpi, 130 * dpi, 17 * dpi);
+    hud::draw(hud::Font::Text, {middle, top + 196 * dpi}, 17 * dpi, hud::kPale, tr("Reload key: play again     Esc: songs"));
 }
 
 RhythmStage::Standing RhythmStage::standing() const {
@@ -486,9 +477,9 @@ void RhythmStage::drawHud(float dpi) {
     const float middle = screen.x / 2;
     const ImVec2 under{middle, screen.y * .17f};
     if (ui.menuOpen) return;
-    if (phase_ == Phase::Empty) return hud::draw(Font::Text, under, 22 * dpi, hud::kPale, "Press Esc and choose a song");
+    if (phase_ == Phase::Empty) return hud::draw(Font::Text, under, 22 * dpi, hud::kPale, tr("Press Esc and choose a song"));
     if (phase_ == Phase::Loading)
-        hud::draw(Font::Text, under, 19 * dpi, hud::kPale, notice_.empty() ? "Loading..." : notice_.c_str());
+        hud::draw(Font::Text, under, 19 * dpi, hud::kPale, notice_.empty() ? tr("Loading...") : notice_.c_str());
     if (phase_ == Phase::Ended) return drawResults(dpi);
     if (game_.combo != std::exchange(shownCombo_, game_.combo)) comboAt_ = ImGui::GetTime();
     if (game_.combo <= 0) return;

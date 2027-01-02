@@ -1,6 +1,8 @@
 #include "game/drills/walker.h"
+#include "game/maps/map_use.h"
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace {
     constexpr float kAir = .675f;  // seconds of a jump
@@ -60,19 +62,31 @@ Command Walker::move(const DrillSpot& s, const Bot& b, float dt) {
         c.crouch = s.crouched;
         return c;
     }
+    // a portal took it: on from there
+    constexpr float kTaken = 300;
+    if (const std::optional<Vec3> before = std::exchange(seen_, b.j.pos); before && dot(b.j.pos - *before, b.j.pos - *before) > kTaken * kTaken) {
+        float least = 1e9f;
+        for (size_t i = next, from = next; i < s.path.size() && i < from + 3; i++)
+            if (const float d = flat(s.path[i], b.j.pos) + std::fabs(s.path[i].z - b.j.pos.z); d < least) least = d, next = i;
+        nearest_ = 1e9f;
+        since_ = 0;
+    }
     const bool last = next + 1 == s.path.size(), jumps = last && s.way == OpenWay::Jump;
     const Vec3& to = s.path[next];
-    const float left = flat(to, b.j.pos), speed = horizontalSpeed(b.j);
+    const float left = flat(to, b.j.pos), speed = horizontalSpeed(b.j), up = to.z - b.j.pos.z;
+    constexpr float kHigher = 150, kLower = 500;  // cm: on another floor, where only a rope takes it
+    const bool level = up < kHigher && (up > -kLower || !b.j.onGround) && !b.j.rope;
     constexpr float kPasses = 40;  // cm: around a corner without stopping
     if (jumps && jumped_ && b.j.onGround) there = true;
-    else if (!last && left < kPasses) {
+    else if (!last && left < kPasses && level) {
         next++;
         nearest_ = 1e9f;
         since_ = 0;
         return move(s, b, dt);
-    } else if (last && !jumps && left <= braking(speed) + 6) there = true;
+    } else if (last && !jumps && left <= braking(speed) + 6 && level) there = true;
     if (there) return c;
 
+    c.to = to;
     const float way = std::atan2(s.path[next].y - b.j.pos.y, s.path[next].x - b.j.pos.x);
     if (!(jumped_ && left < 30)) {
         c.forward = std::cos(way - b.yaw);
@@ -88,14 +102,16 @@ Command Walker::move(const DrillSpot& s, const Bot& b, float dt) {
     // no closer than before: something is in the way
     constexpr float kTries = .3f, kGivesUp = 3.5f, kAgain = .9f;
     rest_ = std::max(0.f, rest_ - dt);
-    if (left < nearest_ - 3) nearest_ = left, since_ = 0;
+    if (left < nearest_ - 3 || b.busy) nearest_ = left, since_ = 0;
     else since_ += dt;
     if (since_ > kTries && rest_ <= 0 && b.j.onGround) c.jump = true, rest_ = kAgain;
     if (since_ > kGivesUp) there = stuck = true;
     return c;
 }
 
-std::optional<size_t> blockedAt(const DrillSpot& spot, const World& world) {
+std::optional<size_t> blockedAt(const DrillSpot& spot, const World& world, const MapCpu* map) {
+    MapUse use;
+    use.init(map, nullptr);
     Bot b;
     b.j.pos = spot.pos + Vec3{0, 0, 2};
     Walker w;
@@ -104,8 +120,11 @@ std::optional<size_t> blockedAt(const DrillSpot& spot, const World& world) {
     for (size_t i = 0; i < spot.path.size(); i++) length += flat(i ? spot.path[i - 1] : spot.pos, spot.path[i]);
     // no slower than this, with everything that can hold it back
     for (float t = 0; t < 8 + length / 100 && !w.there; t += kStep) {
+        Command c = w.move(spot, b, kStep);
+        const MapUse::Did did = use.step(0, b.j, b.yaw, c, world, true, kStep);
+        b.busy = did.busy;
         const float before = b.j.pos.z;
-        stepMovement(b.j, w.move(spot, b, kStep), mov, world, kStep);
+        stepMovement(b.j, c, mov, world, kStep);
         if (b.j.pos.z < before - 200 || b.j.pos.z < spot.pos.z - 5000) return w.next;
     }
     constexpr float kFloor = 120;  // on another floor, over or under it

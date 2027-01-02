@@ -32,12 +32,13 @@ void Weapon::launch() {
     });
 }
 
-void Weapon::ask(Renderer& v, const std::string& name, const std::wstring& file, const std::wstring& skin) {
+void Weapon::ask(Renderer& v, const std::string& name, const std::wstring& file, const std::wstring& skin, unsigned side) {
     tRequest_ = std::chrono::steady_clock::now();
     dev_ = v.dev();
     requestedName_ = name;
     requestedFile_ = file;
     requestedSkin_ = skin;
+    requestedSide_ = side;
     draw_ = Draw::Normal;
     leaving_ = item_ != nullptr;
     if (reading_.valid()) other_ = true;
@@ -48,6 +49,12 @@ void Weapon::forget(const std::string& name) {
     for (const auto& g : stored_)
         if (g->name == name) retired_.push_back(g);  // a sound of it may still be playing
     std::erase_if(stored_, [&](const auto& g) { return g->name == name; });
+}
+
+void Weapon::renumber() {
+    if (!item_) return;
+    num_ = item_->base->num;
+    if (const auto c = changes.find(item_->name); c != changes.end()) changeStats(num_, c->second);
 }
 
 int Weapon::receive(Sound& sound, std::string& error, bool waitFor) {
@@ -80,12 +87,16 @@ int Weapon::receive(Sound& sound, std::string& error, bool waitFor) {
         putOut();
         if (item_) ammo_[item_->name] = {bullets, reserve};
         item_ = std::move(isNew);
+        seenOf_ = nullptr;  // another one may be born in the place of one already released
+        pendingOwner_ = ofOthers_ = nullptr;
+        side_ = requestedSide_;
         if (!retired_.empty()) {
             if (!silent) sound.muteAll();
             retired_.clear();
         }
         putOut();
-        recoil_.use(&item_->base->num);
+        renumber();
+        recoil_.use(&num_);
         fx_.forget();
         for (const auto& p : {item_->base, item_->skinPack, item_->other})
             if (p) fx_.prepare(p, p->fx, p->pin);

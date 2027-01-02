@@ -2,8 +2,10 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstddef>
 #include <random>
 #include <windows.h>
+#include <mmreg.h>
 #include <wrl/client.h>
 #include <xapofx.h>
 #include <xaudio2.h>
@@ -53,6 +55,15 @@ struct Sound::Data {
     IXAudio2SubmixVoice* blend = nullptr;
     IXAudio2SubmixVoice* level = nullptr;  // the volume, between the limiter and the output
     std::vector<Voice> voices;
+    struct Wave {
+        int id;
+        IXAudio2SourceVoice* v;
+        int channels;
+        float gain, side;
+    };
+    std::vector<Wave> waves;
+    int lastWave = 0;
+    std::vector<Wave>::iterator wave(int id) { return std::find_if(waves.begin(), waves.end(), [id](const Wave& w) { return w.id == id; }); }
     std::mt19937 rnd{std::random_device{}()};
     bool with = false;
 };
@@ -61,6 +72,7 @@ Sound::Sound() : d_(std::make_unique<Data>()) {}
 
 Sound::~Sound() {
     for (auto& v : d_->voices) v.v->DestroyVoice();
+    for (auto& w : d_->waves) w.v->DestroyVoice();
     if (d_->blend) d_->blend->DestroyVoice();
     if (d_->level) d_->level->DestroyVoice();
     if (d_->output) d_->output->DestroyVoice();
@@ -249,6 +261,14 @@ void Sound::voice(SoundVoice& v, float gain, float side, const SoundEvent* owner
     XAUDIO2_SEND_DESCRIPTOR sd{0, apart ? static_cast<IXAudio2Voice*>(d_->output) : d_->blend};
     const XAUDIO2_VOICE_SENDS destination{1, &sd};
     if (v.variations.empty()) return;
+    if (owner && owner->most > 0) {
+        const auto own = [&](const auto& q) { return q.owner == owner; };
+        if (std::count_if(d_->voices.begin(), d_->voices.end(), own) >= owner->most) {
+            const auto oldest = std::find_if(d_->voices.begin(), d_->voices.end(), own);
+            oldest->v->DestroyVoice();
+            d_->voices.erase(oldest);
+        }
+    }
     const int n = int(v.variations.size());
     int i = int(d_->rnd() % unsigned(n));
     if (n > 1 && i == v.last) i = (i + 1) % n;
@@ -309,6 +329,60 @@ void Sound::voice(SoundVoice& v, float gain, float side, const SoundEvent* owner
     }
     fresh.own = std::move(own);
     d_->voices.push_back(std::move(fresh));
+}
+
+int Sound::startWave(const PackedWave& w, bool around, float from, float ratio, float gain, float side) {
+    if (!d_->output) return 0;
+    struct {
+        WAVEFORMATEX f;
+        WORD samples, count;
+        short pairs[14];
+    } f{{WAVE_FORMAT_ADPCM, WORD(w.channels), DWORD(w.rate), DWORD(w.rate / PackedWave::kSamples * w.channels * PackedWave::kBytes),
+        WORD(w.channels * PackedWave::kBytes), 4, 32}, WORD(PackedWave::kSamples), 7, {256, 0, 512, -256, 0, 0, 192, 64, 240, 0, 460, -208, 392, -232}};
+    static_assert(offsetof(decltype(f), samples) == sizeof(WAVEFORMATEX));
+    XAUDIO2_SEND_DESCRIPTOR to{0, d_->blend};
+    const XAUDIO2_VOICE_SENDS sends{1, &to};
+    IXAudio2SourceVoice* v = nullptr;
+    if (FAILED(d_->x->CreateSourceVoice(&v, &f.f, 0, 2, nullptr, &sends))) return 0;
+    const size_t blocks = w.data.size() / size_t(w.channels * PackedWave::kBytes);
+    XAUDIO2_BUFFER b{};
+    b.Flags = XAUDIO2_END_OF_STREAM;
+    b.AudioBytes = UINT32(w.data.size());
+    b.pAudioData = w.data.data();
+    b.PlayBegin = UINT32(std::min(size_t(std::clamp(from, 0.f, 1.f) * float(blocks)), blocks - 1) * PackedWave::kSamples);
+    if (around) b.LoopCount = XAUDIO2_LOOP_INFINITE;
+    if (FAILED(v->SubmitSourceBuffer(&b))) {
+        v->DestroyVoice();
+        return 0;
+    }
+    v->SetVolume(gain);
+    v->SetFrequencyRatio(std::clamp(ratio, .5f, 2.f));
+    place(v, d_->blend, w.channels, side);
+    v->Start();
+    d_->waves.push_back({++d_->lastWave, v, w.channels, gain, side});
+    return d_->lastWave;
+}
+
+void Sound::placeWave(int id, float gain, float side) {
+    const auto w = d_->wave(id);
+    if (w == d_->waves.end()) return;
+    if (std::fabs(w->gain - gain) > 1e-4f) w->v->SetVolume(w->gain = gain);
+    if (std::fabs(w->side - side) > .01f) place(w->v, d_->blend, w->channels, w->side = side);
+}
+
+bool Sound::isWaveOver(int id) const {
+    const auto w = d_->wave(id);
+    if (w == d_->waves.end()) return true;
+    XAUDIO2_VOICE_STATE s;
+    w->v->GetState(&s, XAUDIO2_VOICE_NOSAMPLESPLAYED);
+    return !s.BuffersQueued;
+}
+
+void Sound::endWave(int id) {
+    const auto w = d_->wave(id);
+    if (w == d_->waves.end()) return;
+    w->v->DestroyVoice();
+    d_->waves.erase(w);
 }
 
 void Sound::update(float volume) {

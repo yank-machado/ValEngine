@@ -52,7 +52,7 @@ static class Icons {
     }
 
     // The files of a skin, from its highest level, without their ending.
-    static string OfSkin(string level) {
+    internal static string OfSkin(string level) {
         var folder = level[..level.LastIndexOf("/Levels/", StringComparison.OrdinalIgnoreCase).OrEnd(level)];
         return folder + "/" + Path.GetFileName(level).Split("_Lv")[0];
     }

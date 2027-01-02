@@ -4,8 +4,10 @@
 #include "engine/assets/map_file.h"
 #include "game/abilities/ability_view.h"
 #include "game/bots/bot_renderer.h"
+#include "game/deathmatch/deathmatch_view.h"
 #include "game/rhythm/beatmap.h"
 #include "game/spike/spike_view.h"
+#include "game/ui/language.h"
 #include <cstring>
 #include <fstream>
 
@@ -20,10 +22,11 @@ static const std::array<GameDataInfo, size_t(GameData::Count)> kAll{{
     {"voices", nullptr, "voices", nullptr, true, L"voices.log", "voices", "the voices"},
     {"banners", nullptr, "kill-banners", nullptr, true, L"banners.log", "kill banners", "the kill banners"},
     {"WeaponStats.txt", nullptr, "table", nullptr, false, L"stats.log", "weapon numbers", "the weapon numbers"},
-    {"Sky.map", kMapVersion, "sky", nullptr, false, L"sky.log", "sky", "the sky"},
+    {"Sky.map", kMapVersions[0], "sky", nullptr, false, L"sky.log", "sky", "the sky"},
     {"Spike.spike", SpikeView::kVersion, "spike", nullptr, false, L"spike.log", nullptr, "the spike"},
+    {"Deathmatch.dm", DeathmatchView::kVersion, "deathmatch", nullptr, false, nullptr, nullptr, nullptr},
     {"Jett.abilities", AbilityView::kVersion, "abilities", "Wushu", false, L"abilities.log", nullptr, "the abilities"},
-    {"Ascent.map", kMapVersion, "map", "Ascent", false, nullptr, nullptr, nullptr},
+    {"Ascent.map", kMapVersions[0], "map", "Ascent", false, nullptr, nullptr, nullptr},
     {"Bot.bot", BotRenderer::kVersion, "bot", nullptr, false, nullptr, nullptr, nullptr},
     {"icons", nullptr, "icons", nullptr, true, nullptr, "pictures of the skins", nullptr},
 }};
@@ -79,6 +82,6 @@ std::optional<int> Readings::poll(GameData what, double time) {
 std::string Readings::names() const {
     std::string r;
     for (size_t i = 0; i < kAll.size(); i++)
-        if (all_[i].on && kAll[i].name) r += (r.empty() ? "" : ", ") + std::string(kAll[i].name);
+        if (all_[i].on && kAll[i].name) r += (r.empty() ? "" : ", ") + std::string(tr(kAll[i].name));
     return r;
 }

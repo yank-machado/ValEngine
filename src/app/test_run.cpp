@@ -1,6 +1,7 @@
 // What only exists with --test: fake hands, sequences of actions and the files with the results. docs/TESTING.md explains each
 // variable.
 #include "app/app.h"
+#include "game/ui/language.h"
 #include "engine/assets/data_names.h"
 #include <algorithm>
 #include <cctype>
@@ -44,6 +45,7 @@ void App::testSettings() {
         page = std::min(test.tab, kPages - 1);
         subpage[size_t(page)] = test.subtab;
     }
+    copyLabel(filter, textOf(test.skinSearch));
     if (test.collection == "Agent") shelf.agents = true;
     else {
         // weapon, or weapon/file of a skin
@@ -248,10 +250,62 @@ void App::testStrip() {
         std::ofstream(test.folder / L"strip.txt", done > 1 ? std::ios::app : std::ios::trunc) << "q" << done - 1 << " at "
             << inHand.actionTime() << '\n' << inHand.effectsList() << (usesAbilities() ? "abilities: " + abilityView.list() + '\n' : "")
             << "bots that see the player: " << std::ranges::count_if(bots.list, [](const Bot& b) { return b.alive && b.seesPlayer; })
-            << ", near-sighted: " << std::ranges::count_if(bots.list, [](const Bot& b) { return b.alive && b.dazed > 0; }) << ", life " << life << "\nsounds: " << sound.names() << '\n';
+            << ", near-sighted: " << std::ranges::count_if(bots.list, [](const Bot& b) { return b.alive && b.nearsighted > 0; }) << ", life " << life << "\nsounds: " << sound.names() << '\n';
         if (cuts.contains(done)) inHand.test(cuts[done].c_str());
     }
     if (done == when.size()) test.time = 0;
+}
+
+// Tour of the map: VAL_TOUR="24" saves that many views from places one walks to, spread over the map and always the same ones.
+void App::testTour() {
+    static const int wanted = [] {
+        char v[16]{};
+        size_t n = 0;
+        return getenv_s(&n, v, "VAL_TOUR") == 0 && n ? std::atoi(v) : 0;
+    }();
+    static std::vector<Vec3> eyes;
+    static int at = -1, wait = 0;
+    if (wanted <= 0 || !ways.valid()) return;
+    test.time = 1e9;
+    if (at >= wanted) {
+        test.time = 0;
+        return;
+    }
+    if (ways.wait_for(std::chrono::seconds(0)) != std::future_status::ready || elapsed() < 1) return;
+    const Ways& there = *ways.get();
+    if (there.empty()) {
+        at = wanted;
+        return;
+    }
+    if (eyes.empty()) {
+        // each one is the farthest from those already taken
+        std::vector<float> apart(there.size(), 1e30f);
+        for (int next = 0; int(eyes.size()) < wanted;) {
+            eyes.push_back(there.at(next));
+            for (int i = 0; i < int(there.size()); i++) {
+                const Vec3 d = there.at(i) - eyes.back();
+                apart[size_t(i)] = std::min(apart[size_t(i)], dot(d, d));
+            }
+            next = int(std::max_element(apart.begin(), apart.end()) - apart.begin());
+        }
+        // from each one towards the middle of the map, where there is more to see
+        Vec3 middle{};
+        for (const Vec3& e : eyes) middle = middle + e * (1.f / float(eyes.size()));
+        eyes.push_back(middle);
+    }
+    if (at >= 0 && ++wait < 6) return;
+    if (at >= 0) {
+        renderer.saveBmp((test.folder / (L"q" + std::to_wstring(at) + L".bmp")).wstring());
+        std::ofstream(test.folder / L"tour.txt", at ? std::ios::app : std::ios::trunc) << at << ' ' << test.camera.eye.x << ' '
+            << test.camera.eye.y << ' ' << test.camera.eye.z << ' ' << test.camera.yaw * 57.2957795f << '\n';
+    }
+    wait = 0;
+    if (++at >= wanted) return;
+    test.hasCamera = true;
+    test.camera.eye = eyes[size_t(at)] + Vec3{0, 0, 165};
+    const Vec3 to = eyes.back() - eyes[size_t(at)];
+    test.camera.yaw = std::atan2(to.y, to.x);
+    test.camera.tilt = -.1f;
 }
 
 void App::testFinish() {
@@ -272,16 +326,26 @@ void App::testFinish() {
         << Weapon::match.total << " in_round " << Weapon::match.inRound << '\n';
     if (const HordeDrill* h = horde()) std::ofstream(test.folder / L"horde.txt") << "kills " << scoreboard.kills << " deaths " << deaths << " reached " << h->reached()
         << " best " << h->bestStreak() << " alive " << h->living() << " step_ms " << measures.stepMs << '\n';
+    if (const Deathmatch* d = deathmatch()) {
+        std::ofstream f(test.folder / L"deathmatch.txt");
+        f << "left " << *d->clock() << " goal " << d->goal() << " ended " << d->ended() << " packs " << d->packs().size() << " bullets " << weapon.bullets << " reserve " << weapon.reserve << " life " << life << " rewards " << matchMoment.rewards << " taken " << matchMoment.packs << '\n';
+        for (const Deathmatch::Pack& p : d->packs()) f << "pack " << p.at.x << ' ' << p.at.y << ' ' << p.at.z << ' ' << p.left << '\n';
+        for (const int who : d->standings()) f << d->placeOf(who) << ' ' << fighterOf(who).name << ' ' << d->fighter(who).kills << ' ' << d->fighter(who).deaths << ' ' << (who ? gunName(bots.list[size_t(who - 1)].gun) : "") << '\n';
+    }
     if (rhythm) std::ofstream(test.folder / L"rhythm.txt") << rhythm->summary() << " kills " << weapon.match.total << " in_round " << weapon.match.inRound << '\n';
     if (parts.rules().count()) {
         std::ofstream f(test.folder / L"parts.txt");
         for (size_t k = 0; k < parts.rules().count(); k++) {
             const Box b = parts.rules().box(int(k));
-            f << level.map.parts[k].name << " up " << parts.rules().up(int(k)) << (parts.rules().broken(int(k)) ? " broken" : " whole") << " from " << b.min.x << ' ' << b.min.y
+            f << level.map.parts[k].name << " up " << parts.rules().moved(int(k)).z << " across " << std::hypot(parts.rules().moved(int(k)).x, parts.rules().moved(int(k)).y) << (parts.rules().broken(int(k)) ? " broken" : " whole") << " from " << b.min.x << ' ' << b.min.y
               << ' ' << b.min.z << " to " << b.max.x << ' ' << b.max.y << ' ' << b.max.z << '\n';
+            const Vec3 heard = parts.heardAt(int(k), camera.eye);
+            f << "  heard at " << heard.x << ' ' << heard.y << ' ' << heard.z << '\n';
+            for (const PartCpu::Switch& s : level.map.parts[k].switches) f << "  switch at " << s.place.x << ' ' << s.place.y << ' ' << s.place.z << '\n';
         }
     }
     std::ofstream(test.folder / L"surfaces.txt") << surfaceSounds.played << "--- bullets\n" << bulletLog;
+    std::ofstream(test.folder / L"ambience.txt") << ambience.list();
     std::ofstream(test.folder / L"voices.txt") << narrator.played;
     std::ofstream(test.folder / L"menu.txt") << "sounds " << cuesSaid << "peak " << menuPeak << "\n";
     const bool didSave = renderer.saveBmp((test.folder / L"capture.bmp").wstring());

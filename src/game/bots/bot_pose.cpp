@@ -325,3 +325,125 @@ std::vector<Matrix> BotPose::place(const std::vector<Bone>& pose, const Matrix& 
     for (size_t i = 0; i < r.size(); i++) r[i] = matrix(pose[i]) * (s_->parents[i] < 0 ? world : r[size_t(s_->parents[i])]);
     return r;
 }
+
+// The body sits by its bones in the whole model: each step moves one of them with all that hangs from it.
+std::vector<Bone> BotPose::ride(const Ride& q, int body) const {
+    const size_t n = s_->names.size();
+    const auto bone = [&](const std::string& name) {
+        const auto i = std::find(s_->names.begin(), s_->names.end(), name);
+        return i == s_->names.end() ? -1 : int(i - s_->names.begin());
+    };
+    // the fingers are the ones of who holds a weapon
+    const Pose holds = of({}, {}, 0, true, body);
+    Pose local = s_->base[body];
+    std::vector<char> onHand(n, 0);
+    for (size_t i = 0; i < n; i++) {
+        const int p = s_->parents[i];
+        onHand[i] = p >= 0 && (onHand[size_t(p)] || s_->names[size_t(p)] == "L_Hand" || s_->names[size_t(p)] == "R_Hand");
+        if (onHand[i]) local[i] = holds[i];
+    }
+    Pose g(n);
+    for (size_t i = 0; i < n; i++) g[i] = s_->parents[i] < 0 ? local[i] : inside(local[i], g[size_t(s_->parents[i])]);
+    const auto unit = [](const Vec3& v) { return v * (1 / std::max(1e-5f, std::sqrt(dot(v, v)))); };
+    std::vector<char> moves(n);
+    const auto turn = [&](int root, const Quat& by, const Vec3& around, const Vec3& then = {}) {
+        if (root < 0) return;
+        for (size_t i = 0; i < n; i++) {
+            moves[i] = int(i) == root || (s_->parents[i] >= 0 && moves[size_t(s_->parents[i])]);
+            if (!moves[i]) continue;
+            g[i].r = normal(by * g[i].r);
+            g[i].t = turned(by, g[i].t - around) + around + then;
+        }
+    };
+    const auto spin = [](const Vec3& axis, float angle) {
+        const float s = std::sin(angle / 2);
+        return Quat{axis.x * s, axis.y * s, axis.z * s, std::cos(angle / 2)};
+    };
+    const Vec3 x = unit(q.ahead), y = unit(cross(q.up, x)), z = cross(x, y);
+    const auto at = [&](int i) { return g[size_t(i)].t; };
+    const int pelvis = bone("Pelvis"), head = bone("Head"), neck = bone("Neck");
+    if (pelvis < 0 || head < 0) return local;
+    // the body of the clips looks to +X; here it may not
+    const Vec3 row[3] = {x, y, z};
+    const Quat faces = spinOf({row[0].x, row[0].y, row[0].z, 0, row[1].x, row[1].y, row[1].z, 0, row[2].x, row[2].y, row[2].z, 0, 0, 0, 0, 1});
+    turn(0, faces, at(pelvis), q.seat - at(pelvis));
+    // the hips turn a part, and the back the rest along its bones
+    const int spine[] = {bone("Splitter"), bone("Spine1"), bone("Spine2"), bone("Spine3"), bone("Spine4")};
+    const float shares[] = {.38f, .24f, .2f, .18f, 0};
+    for (size_t k = 0; k < std::size(spine); k++)
+        if (spine[k] >= 0) turn(spine[k], spin(y, q.bend * shares[k]) * spin(x, -q.side * (k ? .3f : .1f)), at(k ? spine[k] : pelvis));
+    const auto lift = [&](int b, float share) {
+        if (b >= 0) turn(b, spin(z, q.look * share) * spin(y, -(q.bend * .84f + q.nod) * share) * spin(x, q.side * share), at(b));
+    };
+    lift(neck, .45f);
+    lift(head, .55f);
+
+    const auto limb = [&](int top, int middle, int end, const Vec3& until, const Vec3& pole) {
+        const Vec3 a = at(top), b = at(middle), c = at(end);
+        const auto length = [](const Vec3& v) { return std::sqrt(dot(v, v)); };
+        const float upper = length(b - a), lower = length(c - b), far = std::clamp(length(until - a), 1.f, (upper + lower) * .999f);
+        const Vec3 dir = unit(until - a), bend = unit(pole - dir * dot(pole, dir));
+        const float along = (upper * upper + far * far - lower * lower) / (2 * far), out = std::sqrt(std::max(0.f, upper * upper - along * along));
+        const Vec3 joint = a + dir * along + bend * out;
+        turn(top, between(b - a, joint - a), a);
+        turn(middle, between(at(end) - at(middle), a + dir * far - at(middle)), at(middle));
+    };
+    for (int s = 0; s < 2; s++) {
+        const std::string side = s ? "R_" : "L_";
+        const Vec3 out = y * (s ? 1.f : -1.f);
+        const int hip = bone(side + "Hip"), knee = bone(side + "Knee"), foot = bone(side + "Foot"), toe = bone(side + "Toe");
+        if (hip >= 0 && knee >= 0 && foot >= 0) {
+            const Vec3 sole = toe >= 0 ? at(toe) - at(foot) : x;
+            limb(hip, knee, foot, q.peg[s] - x * 9 + z * 11.5f, x * 1.f + out * .22f + z * .35f);
+            // the front of the foot rests on the peg
+            (void)sole;
+            if (toe >= 0) turn(foot, between(at(toe) - at(foot), x * .86f - z * .5f + out * .16f), at(foot));
+        }
+        const int shoulder = bone(side + "Shoulder"), elbow = bone(side + "Elbow"), hand = bone(side + "Hand");
+        if (shoulder < 0 || elbow < 0 || hand < 0) continue;
+        int index = -1, middle = -1, little = -1;
+        for (size_t i = 0; i < n; i++) {
+            if (!onHand[i] || s_->names[i].rfind(side, 0) != 0) continue;
+            const auto is = [&](const char* name, int& to) { if (to < 0 && s_->names[i].find(name) != std::string::npos) to = int(i); };
+            is("Index", index);
+            is("Middle", middle);
+            is("Pinky", little);
+        }
+        if (index < 0 || little < 0) continue;
+        if (middle < 0) middle = index;
+        const Vec3 grip = q.grip[s], bar = unit(q.out[s]);
+        for (int again = 0; again < 2; again++) {
+            // the fingers go around the bar: the knuckles along it, and the back of the hand up and to the front
+            const auto frame = [&](const Vec3& along, const Vec3& front) {
+                const Vec3 a = unit(along), f = unit(front - a * dot(front, a)), u = cross(a, f);
+                return spinOf({a.x, a.y, a.z, 0, f.x, f.y, f.z, 0, u.x, u.y, u.z, 0, 0, 0, 0, 1});
+            };
+            const Quat now = frame(at(little) - at(index), (at(little) + at(index)) * .5f - at(hand)), wanted = frame(bar, x * .9f - z * .28f);
+            turn(hand, normal(wanted * inverse(now)), at(hand));
+            const Vec3 knuckles = (at(little) + at(index)) * .5f - at(hand);
+            limb(shoulder, elbow, hand, grip - knuckles + z * 2.6f + x * 1.2f, out * 1.f - z * .55f - x * .35f);
+        }
+        // the last limb turned the hand with it
+        const auto settle = [&] {
+            const Vec3 a = unit(at(little) - at(index)), m = (at(little) + at(index)) * .5f - at(hand), f = unit(m - a * dot(m, a)), b = unit(bar),
+                w = x * .9f - z * .28f, v = unit(w - b * dot(w, b)), u0 = cross(a, f), u1 = cross(b, v);
+            const Quat now = spinOf({a.x, a.y, a.z, 0, f.x, f.y, f.z, 0, u0.x, u0.y, u0.z, 0, 0, 0, 0, 1}),
+                wanted = spinOf({b.x, b.y, b.z, 0, v.x, v.y, v.z, 0, u1.x, u1.y, u1.z, 0, 0, 0, 0, 1});
+            turn(hand, normal(wanted * inverse(now)), at(hand));
+        };
+        settle();
+    }
+    Pose r(n);
+    for (size_t i = 0; i < n; i++) {
+        const int p = s_->parents[i];
+        r[i] = g[i];
+        if (p < 0) continue;
+        const Bone& o = g[size_t(p)];
+        const Vec3 d = turned(inverse(o.r), g[i].t - o.t);
+        r[i].r = normal(inverse(o.r) * g[i].r);
+        r[i].t = {d.x / o.s.x, d.y / o.s.y, d.z / o.s.z};
+        r[i].s = local[i].s;
+    }
+    twist(r, body);
+    return r;
+}

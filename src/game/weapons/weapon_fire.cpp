@@ -73,8 +73,14 @@ void Weapon::killSound(Sound& sound, bool head, bool plain) {
 }
 
 void Weapon::bulletsInWorld(std::vector<Bullet>& bs, float range, const Damage& d, bool isNew, const World& world) {
+    if (onLeave) onLeave(bs, isNew);
+    fly(bs, range, d, isNew, world);
+}
+
+void Weapon::fly(std::vector<Bullet>& bs, float range, const Damage& d, bool isNew, const World& world) {
+    if (bs.empty()) return;
     range = std::min(range, 20000.f);
-    for (Bullet& b : bs) b.path = crosses ? crosses(world, b.from, b.dir, range) : crossWalls(world, b.from, b.dir, range, {}, {});
+    for (Bullet& b : bs) b.path = b.through ? BulletPath{{}, range, {}} : crosses ? crosses(world, b.from, b.dir, range) : crossWalls(world, b.from, b.dir, range, {}, {});
     if (onShoot) onShoot(bs, d, isNew);
     for (const Bullet& b : bs)
         for (const Touch& t : b.path.touches) {
@@ -118,7 +124,7 @@ void Weapon::fire(const Trigger::Shot& how, const ShotState& e, const Vec3& eye,
         int s = p.shot[alt && !e.aiming ? 2 : e.aiming ? 1 : 0];
         if (s < 0) s = p.shot[0];
         if (const Line* f = line(); f && f->shot >= 0) s = f->shot;
-        if (s >= 0) sound.play(p.events[size_t(s)]);
+        if (s >= 0 && !mutesShots) sound.play(p.events[size_t(s)]);
     }
     auto direction = [&](float v, float l) {
         const float g = yaw + l * kRad, h = tilt + v * kRad;
@@ -126,12 +132,15 @@ void Weapon::fire(const Trigger::Shot& how, const ShotState& e, const Vec3& eye,
     };
     std::vector<Bullet> bs;
     const int ofBurst = int(std::lround(recoil_.currentBurst()));
-    const auto ds = recoil_.fire(e, alt, how.lag, how.rate);
+    const Deviation climbs = recoil_.recoil(e, alt);
+    auto ds = recoil_.fire(e, alt, how.lag, how.rate);
+    if (recoils != 1 || spreads != 1)
+        for (Deviation& d : ds) d = {climbs.vertical * recoils + (d.vertical - climbs.vertical) * spreads, climbs.lateral * recoils + (d.lateral - climbs.lateral) * spreads};
     for (const Deviation& d : ds) bs.push_back({eye, direction(d.vertical, d.lateral)});
     bulletsInWorld(bs, t.range, t.damage, true, world);
     if (tracers)
         for (const Bullet& b : bs) flights_.push_back({b.from + b.dir * (b.didHit ? b.hitAt : b.path.until), alt && !e.aiming, ofBurst});
-    if (alt && n.altExplodes && !bs[0].didHit && bs[0].path.touches.empty()) {
+    if (alt && n.altExplodes && !bs.empty() && !bs[0].didHit && bs[0].path.touches.empty()) {
         // Bucky: the slug turns into fragments after 7.5 m
         std::vector<Bullet> es;
         const Vec3 from = eye + bs[0].dir * t.range;
@@ -143,7 +152,7 @@ void Weapon::fire(const Trigger::Shot& how, const ShotState& e, const Vec3& eye,
         bulletsInWorld(es, n.shot.range, n.shot.damage, false, world);
     }
     if (const WeaponInfo* i = findWeapon(item_->name); i && i->closes && e.aiming)
-        closes_ = 1 / (n.shot.fireRate * n.zoomFireRate * stim.fires);  // the scope waits for the whole firing state (DoesPreventZoomWhileFiring)
+        closes_ = 1 / (n.shot.fireRate * n.zoomFireRate * stim.fires * rates);  // the scope waits for the whole firing state (DoesPreventZoomWhileFiring)
 }
 
 void Weapon::update(float dt, const WeaponButtons& b, ShotState state, const Vec3& eye, float yaw, float tilt, const World& world,
@@ -172,7 +181,7 @@ void Weapon::update(float dt, const WeaponButtons& b, ShotState state, const Vec
     applySway(dt, yaw, tilt, state.onGround);
     run(dt);
     dtFx_ += dt;
-    const float acts = (quick_ ? dt * n.quickPace : dt) / (equipping() ? stim.equips : reloading() ? stim.reloads : 1);
+    const float acts = (quick_ ? dt * n.quickPace : dt) / (equipping() ? stim.equips : reloading() ? stim.reloads : 1) * (reloading() ? reloads : 1);
     tAction_ += acts;
     for (Splice& e : splice_) e.t += dt;
     tShot_ += dt;
@@ -182,7 +191,7 @@ void Weapon::update(float dt, const WeaponButtons& b, ShotState state, const Vec
     // The idle of a knife's pieces starts over each time it comes back on screen (bReinitializeOnBecomingRelevant): its first frame
     // is the one the swings end on. Left running underneath, the Divergence cube turned at once at the end of each swing.
     const Anim* over = num().knife.exists && !action_.empty() ? anim(action_, 1) : nullptr;
-    const bool covers = over && !over->additive && (over->loop >= 0 || tAction_ < over->dur - std::max(over->exits, .05f));
+    const bool covers = over && !over->additive && over->left(tAction_, .05f) >= 1;
     tRest_ = covers ? 0 : num().knife.exists ? tRest_ + dt : tStep_;
     // time since the weapon came to rest after an action
     tIdle_ = action_.empty() ? tIdle_ + dt : 0;
@@ -386,7 +395,7 @@ void Weapon::update(float dt, const WeaponButtons& b, ShotState state, const Vec
     // Vandal, Phantom and Spectre lose fire rate with the sight open and only get it back when it has closed whole
     // (Comp_Gun_ZoomFiringRateModifier, OnZoomOutCompleted).
     slowed_ = aim_ >= 1 || (slowed_ && aim_ > 0);
-    trigger_.step(dt, n, heats, {b.shoot, state.aiming, attachedTo, moving, slowed_ && n.automatic && n.zoomFireRate < 1, stim.fires}, bullets,
+    trigger_.step(dt, n, heats, {b.shoot, state.aiming, attachedTo, moving, slowed_ && n.automatic && n.zoomFireRate < 1, stim.fires * rates}, bullets,
         [&](const Trigger::Shot& s) {
             fire(s, state, eye, yaw, tilt, world, sound);
             return bullets;

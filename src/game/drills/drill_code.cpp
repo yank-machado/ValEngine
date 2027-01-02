@@ -10,11 +10,11 @@
 // take _ and * for bold and italic.
 namespace {
     constexpr const char* kTag = "VALDRILL";
-    constexpr int kVersion = 1;
+    constexpr int kVersion = 2;  // 2: bots that stand still
     constexpr const char* kLetters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     constexpr float kCoordinate = 10, kAngle = 1000, kSeconds = 100, kFarthest = 1e6f;
     constexpr size_t kLongestTitle = 63, kLongestMap = 32;
-    enum Has { Defense = 1, Planted = 2 };
+    enum Has { Defense = 1, Planted = 2, Still = 4 };
     enum SpotHas { Crouched = 32, Opens = 64 };  // over the weapon
 
     uint32_t sumOf(const std::string& bytes) {
@@ -90,6 +90,7 @@ namespace {
         Reader r{bytes};
         DrillPlan p;
         const uint64_t has = r.count();
+        p.still = has & Still;
         p.map = r.text(kLongestMap);
         p.site = r.text(kLongestMap);
         p.title = r.text(kLongestTitle);
@@ -136,7 +137,7 @@ namespace {
 
 std::string writeDrillCode(const DrillPlan& p) {
     Writer w;
-    w.count(uint64_t(p.defense ? Defense : 0) | uint64_t(p.spike ? Planted : 0));
+    w.count(uint64_t(p.defense ? Defense : 0) | uint64_t(p.spike ? Planted : 0) | uint64_t(p.still ? Still : 0));
     w.text(p.map);
     w.text(p.site);
     size_t cut = std::min(p.title.size(), kLongestTitle);
@@ -174,7 +175,8 @@ std::string writeDrillCode(const DrillPlan& p) {
     const uint32_t sum = sumOf(w.bytes);
     for (int k = 0; k < 4; k++) all.bytes += char(sum >> 8 * k & 255);
     all.bytes += w.bytes;
-    std::string code = kTag + std::to_string(kVersion) + "-";
+    // without anything new, older versions of the application can still read it
+    std::string code = kTag + std::to_string(p.still ? kVersion : 1) + "-";
     uint32_t held = 0;
     int bits = 0;
     for (const char c : all.bytes) {

@@ -147,7 +147,7 @@ sealed class Stats(DefaultFileProvider game, string weapon) {
             [.. lacking.Select((f, i) => Num(l, $"{c}[{i}]", f))];
         C(Names.StatFalloff, "LandingPenaltyCurve");
         C(Names.StatError, "Error.FiringCurve");
-        for (var i = 0; i < 4; i++) C(Names.StatMovement + i, $"Error.MovementCurves[{i}]");
+        for (var i = 0; i < 5; i++) C(Names.StatMovement + i, $"Error.MovementCurves[{i}]");
         foreach (var (n, c) in new[] { (Names.StatError, "Error"), ("vertical", "PitchRecoil"), ("lateral", "YawRecoil") }) {
             W(n + Names.StatStateSuffix, c + ".StabilityStateMultipliers", c == "Error" ? [1, 1, 1, 1] : [1, 1.5f, 1.5f, .75f]);
             V(n + Names.StatAimSuffix, c + ".ADSStabilityMultipliers", 4, 1);

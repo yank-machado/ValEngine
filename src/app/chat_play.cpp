@@ -1,22 +1,29 @@
 // What the application tells in the chat, and when it is seen and heard. The words are in app/chat.cpp; whoever adds something to say calls
 // chat.say from anywhere.
 #include "app/app.h"
+#include "game/ui/language.h"
 #include <utility>
 
 void App::startChat() {
     chat.keepIn(test.on ? test.folder / L"chat.txt" : dataFolder / L"chat.log");
-    chat.say(ChatLog::Channel::System, "ValEngine " + options.version + " on " + textOf(level.name), time);
+    chat.say(ChatLog::Channel::System, "ValEngine " + options.version + tr(" on ") + (inEnglish() ? mapName(level.name) : levelTitle()), time);
 }
 
 void App::updateChat() {
     chat.readings(readings, time);
-    chat.skin(request.reading, reader, request.skinName.empty() ? "the " + request.weapon : request.skinName + " (" + request.weapon + ")", time);
+    const Skin* pending = request.color.empty() ? nullptr : findSkin(request.weapon, request.color);
+    chat.skin(request.reading, reader, pending ? pending->displayName() + " (" + tr(request.weapon) + ")" : tr("the ") + tr(request.weapon), time);
+    chat.map(mapReads.now().empty() ? "" : mapTitle(mapReads.now()), [this](const std::string& title) {
+        for (const auto& [map, name] : gameMaps())
+            if (name == title) return mapReads.failure(map);
+        return std::string{};
+    }, time);
     chat.refresh(refresher.news(), refresher.failures(), refresher.failure(), time);
     chat.allSkins(extraction, extracting, time);
     chatErrors();
     // what is slow while opening, or right after a menu, is expected
     chat.stops(!playing() || ui.shopOpen || elapsed() < 5, frameGap, player.pos, time);
-    if (drill) chat.round(*drill, scoreboard, matchTime, time);
+    if (drill) chat.round(*drill, scoreboard, matchTime, time, deathmatch() ? drillTitle : "");
     if (rhythm && chat.songEnds(rhythm->ended())) {
         const RhythmStage::Standing s = rhythm->standing();
         chat.song(s.title, s.score, s.accuracy, s.bestCombo, s.misses, time);
@@ -43,5 +50,5 @@ bool App::chatPopups() const { return settings.showHud > 0 && settings.showChat 
 
 void App::hudChat() {
     const auto& keys = settings.keys.t[ActChat];
-    gameHud.drawChat(chat.log(), chat.open, chatPopups(), "Mouse wheel scrolls, " + keyName(keys[0] ? keys[0] : keys[1]) + " closes");
+    gameHud.drawChat(chat.log(), chat.open, chatPopups(), tr("Mouse wheel scrolls, ") + tr(keyName(keys[0] ? keys[0] : keys[1])) + tr(" closes"));
 }

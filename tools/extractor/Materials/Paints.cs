@@ -28,7 +28,7 @@ sealed record Paint(int Blend, int Priority, bool Object, bool TwoSided, float C
 // data folder, with the textures.
 sealed class Paints {
     // Global and the following ones: one per collection of global values
-    public enum Block { Loose, Camera, Piece, Sun, IndirectLight, Material, Vertices, Other, Sheet, Mesh, Global, Ribbon = 20 }
+    public enum Block { Loose, Camera, Piece, Sun, IndirectLight, Material, Vertices, Other, Sheet, Mesh, Global, Ribbon = 20, Baked, BakedImages }
 
     // A person's materials bring the bluish outline of allies turned on. The game does not show it on one's own arms, and the bots are
     // enemies, with the outline the application draws.
@@ -52,11 +52,14 @@ sealed class Paints {
     public const ulong WithBones = 0x391C2B78C893A52A, OfSheet = 0x1ADEFAD780CD16C5, FromMesh = 0x6D728306D56D412F,
         ScreenSpace = 0x9F41D10D68BB52D8, OfRibbon = 0x2F7FB09897DDA57C;
     // the last ones are the clip plane variant, the only one some materials bring
-    static readonly ulong[] PixelStage = [0x8F1AA70564BEA165, 0x5C618675E3F8D84C, 0xE354371DAC093CAC],
+    // of the scenery, with baked light and without it
+    static readonly ulong[] ScenerySides = [0x223EEC4DBC63188C, 0x8DB39886A49F18DC, 0xB7AF948C9CF45243, 0xBB8AB5A8A72BE85C, 0xD70344EFA97B7BE3,
+        0xF314B6F1A1E3802A, 0x4340E95EF48E9118, 0xCA75E91EBE319AB0, 0xDFEC663F92F36841];
+    internal static readonly ulong[] PixelStage = [0x8F1AA70564BEA165, 0x5C618675E3F8D84C, 0xE354371DAC093CAC],
         VertexStage = [0x4340E95EF48E9118, 0xCA75E91EBE319AB0, 0xDFEC663F92F36841];
     static Block Type(FHashedName h) => (h.Hash >> 48) switch { 0xF10C => Block.Camera, 0x6092 => Block.Piece,
         0x9721 => Block.Sun, 0xCAFB => Block.IndirectLight, 0x426D => Block.Vertices, 0x8EB4 => Block.Sheet, 0x4BA6 => Block.Mesh,
-        0x83C9 => Block.Ribbon, _ => Block.Other };
+        0x83C9 => Block.Ribbon, 0x365A => Block.Baked, 0x198D => Block.BakedImages, _ => Block.Other };
 
     void Open() {
         if (map != null) return;
@@ -81,6 +84,40 @@ sealed class Paints {
         var b = g.CompressedSize == g.UncompressedSize ? c : Compression.Decompress(c, (int)g.UncompressedSize,
             CompressionMethod.Oodle);
         return b[(int)s.UncompressedOffsetInGroup..];
+    }
+
+    // The color that the Low version of a material always multiplies its texture by, when it is written in the program and not in a parameter.
+    public FLinearColor? WrittenTint(UMaterial m) {
+        if (ForLow(m) is not {} sm) return null;
+        foreach (var s in ((FMaterialShaderMapContent)sm.Content).OrderedMeshShaderMaps.SelectMany(q => q.Shaders)) {
+            if (Code(sm.ResourceHash!.ToString()!, s.ResourceIndex) is not {} b) continue;
+            var ini = b.AsSpan().IndexOf("DXBC"u8);
+            if (ini < 0) continue;
+            int I(int o) => BitConverter.ToInt32(b, o);
+            for (var k = 0; k < I(ini + 28); k++) {
+                var p = ini + I(ini + 32 + k * 4);
+                if (I(p) is not (0x58454853 or 0x52444853) || I(p + 8) >> 16 != 0) continue;  // only what paints: a vertex program scales other things
+                var sampled = new HashSet<int>();  // registers that come straight from a texture
+                for (var (o, end) = (p + 16, p + 8 + I(p + 4)); o < end;) {
+                    const int temporary = 0, written = 4, sample = 69, multiply = 56, block = 53;
+                    var op = I(o) & 0x7ff;
+                    var n = op == block ? I(o + 4) : I(o) >> 24 & 0x7f;
+                    if (n <= 0) break;
+                    var q = o + 4;
+                    for (var more = op != block && I(o) < 0; more; q += 4) more = I(q) < 0;
+                    int Kind(int at) => I(at) >> 12 & 0xff;
+                    if (op is >= sample and <= sample + 5 && Kind(q) == temporary) sampled.Add(I(q + 4));
+                    else if (op == multiply && Kind(q) == temporary && I(q + 8) >= 0 && Kind(q + 8) == temporary && sampled.Contains(I(q + 12))
+                        && Kind(q + 16) == written && (I(q + 16) & 3) == 2) {
+                        float F(int i) => BitConverter.ToSingle(b, q + 20 + i * 4);
+                        if (F(0) is > 0 and <= 1 && F(1) is > 0 and <= 1 && F(2) is > 0 and <= 1 && F(3) == 0)  // over 1 it is a glow
+                            return new FLinearColor(F(0), F(1), F(2), 1);
+                    }
+                    o += n * 4;
+                }
+            }
+        }
+        return null;
     }
 
     // How many rows of each constant block the program declares.
@@ -449,7 +486,12 @@ sealed class Paints {
         return r.N == 1 ? [r.V[0], r.V[0], r.V[0], r.V[0]] : r.V;
     }
 
-    public Paint? Read(string name, ulong type = WithBones, Swap? swap = null, bool rigid = false) {
+    // A material made of layers has the same parameter in each one of them, and each one with a value of its own.
+    static string InLayer(string name, EMaterialParameterAssociation of, int index) =>
+        of == EMaterialParameterAssociation.GlobalParameter || index < 0 ? name : $"{name}|{of}|{index}";
+    static string InLayer(string name, FMaterialParameterInfo? q) => q == null ? name : InLayer(name, q.Association, q.Index);
+
+    public Paint? Read(string name, ulong type = WithBones, Swap? swap = null, bool rigid = false, ulong[]? pixelOnly = null) {
         if (name == "" || !game.TryLoadPackageObject(name, out var ob) || ob is not UMaterialInterface u) return null;
         var esc = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
         var vet = new Dictionary<string, FLinearColor>(StringComparer.OrdinalIgnoreCase);
@@ -484,11 +526,11 @@ sealed class Paints {
                 isObject ??= IsObject(m) == true;
             }
             if (x is not UMaterialInstanceConstant mi) continue;
-            foreach (var s in mi.ScalarParameterValues) esc.TryAdd(s.Name, s.ParameterValue);
+            foreach (var s in mi.ScalarParameterValues) esc.TryAdd(InLayer(s.Name, s.ParameterInfo), s.ParameterValue);
             foreach (var v in mi.VectorParameterValues)
-                if (v.ParameterValue is {} c) vet.TryAdd(v.Name, c);
+                if (v.ParameterValue is {} c) vet.TryAdd(InLayer(v.Name, v.ParameterInfo), c);
             foreach (var t in mi.TextureParameterValues)
-                if (t.ParameterValue?.Load() is UTexture tt) tx.TryAdd(t.Name, tt);
+                if (t.ParameterValue?.Load() is UTexture tt) tx.TryAdd(InLayer(t.Name, t.ParameterInfo), tt);
             if (mi.BasePropertyOverrides is {} b) {
                 if (b.bOverride_BlendMode) blend ??= b.BlendMode;
                 if (b.bOverride_TwoSided) two ??= b.TwoSided;
@@ -515,6 +557,8 @@ sealed class Paints {
         var ct = (FMaterialShaderMapContent)sm.Content;
         var mesh = ct.OrderedMeshShaderMaps.FirstOrDefault(m => m.VertexFactoryTypeName.Hash == type)
             ?? (rigid ? ct.OrderedMeshShaderMaps.FirstOrDefault(m => m.VertexFactoryTypeName.Hash == ScreenSpace) : null);
+        if (mesh == null && pixelOnly != null)  // the pixel program is the same for the other ways of placing a model
+            mesh = ct.OrderedMeshShaderMaps.FirstOrDefault(m => m.Shaders.Any(s => s != null) && m.ShaderTypes.Any(h => pixelOnly.Contains(h.Hash)));
         if (mesh == null) {
             Notify(type == WithBones ? "material without a skinned mesh version" : type == ScreenSpace
                 ? "reticle without a screen version" : "material without a particle version");
@@ -525,7 +569,7 @@ sealed class Paints {
         whose = u.Name;
         ofMaterial = root.Owner;
         var globals = ct.MaterialCompilationOutput.UniformExpressionSet.ParameterCollections.Select(Collection).ToList();
-        if (Find(VertexStage) is not {} sv || Find(PixelStage) is not {} sp
+        if (Find(pixelOnly == null ? VertexStage : ScenerySides) is not {} sv || Find(pixelOnly ?? PixelStage) is not {} sp
             || Assemble(sm.ResourceHash!.ToString()!, sv, globals) is not {} vs
             || Assemble(sm.ResourceHash!.ToString()!, sp, globals) is not {} ps) {
             Notify(
@@ -543,7 +587,9 @@ sealed class Paints {
                 $"   despejo {u.Name} vs {string.Join(" ", vs.Blocks)} | {string.Join(" ", vs.Resources)} | ps {string.Join(" ", ps.Blocks)} | {string.Join(" ", ps.Resources)}");
         }
         var e = ct.MaterialCompilationOutput.UniformExpressionSet;
-        UTexture? Texture(string? n, int i) => (n == null ? null : tx.GetValueOrDefault(n))
+        string KeyOf(FMemoryImageMaterialParameterInfo q) => InLayer(q.Name.Text, q.Association, q.Index);
+        UTexture? Texture(string? n, int i) => (n == null ? null : tx.GetValueOrDefault(e.UniformTextureParameters.SelectMany(q => q)
+                .FirstOrDefault(q => q.TextureIndex == i && q.ParameterInfo.Name.Text == n) is {} own ? KeyOf(own.ParameterInfo) : n))
             ?? (refs != null && i < refs.Length ? refs[i].Load() as UTexture
             : root.ReferencedTextures.ElementAtOrDefault(i)?.Load() as UTexture);
         (float, float) Size(int n, int i) => Texture(e.UniformPreshaderData.Names?.ElementAtOrDefault(n).Text, i) is {} t
@@ -552,13 +598,13 @@ sealed class Paints {
             var num = new float[Math.Max(4, (int)e.UniformPreshaderBufferSize * 4)];
             (float[], int) Parameter(int i) {
                 var q = e.UniformNumericParameters[i];
-                var n = q.ParameterInfo.Name.Text;
+                var (n, key) = (q.ParameterInfo.Name.Text, KeyOf(q.ParameterInfo));
                 if (q.ParameterType == EMaterialParameterType.Scalar) {
-                    var v = mE.TryGetValue(n, out var f) || esc.TryGetValue(n, out f) ? f : Convert.ToSingle(q.Value);
+                    var v = mE.TryGetValue(n, out var f) || esc.TryGetValue(key, out f) ? f : Convert.ToSingle(q.Value);
                     return ([v, v, v, v], 1);
                 }
                 if (q.ParameterType == EMaterialParameterType.Vector) {
-                    var c = mV.TryGetValue(n, out var f) || vet.TryGetValue(n, out f) ? f : (FLinearColor)q.Value!;
+                    var c = mV.TryGetValue(n, out var f) || vet.TryGetValue(key, out f) ? f : (FLinearColor)q.Value!;
                     return ([c.R, c.G, c.B, c.A], 4);
                 }
                 if (q.Value is FVector4 z) return ([(float)z.X, (float)z.Y, (float)z.Z, (float)z.W], 4);
@@ -582,7 +628,7 @@ sealed class Paints {
         var ts = new List<(int, int, int)>();
         for (var k = 0; k < e.UniformTextureParameters.Length; k++)
             foreach (var q in e.UniformTextureParameters[k]) {
-                var t = tx.GetValueOrDefault(q.ParameterInfo.Name.Text)
+                var t = tx.GetValueOrDefault(KeyOf(q.ParameterInfo))
                     ?? (refs != null && q.TextureIndex < refs.Length ? refs[q.TextureIndex].Load() as UTexture
                     : root.ReferencedTextures.ElementAtOrDefault(q.TextureIndex)?.Load() as UTexture);
                 var id = k == 0 && t is UTexture2D || k == 1 && t is UTextureCube ? mats.AnyTex(t) : -1;

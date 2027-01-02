@@ -18,7 +18,11 @@ static class Game {
         Log.Step("Opening the game packages", paks);
         var p = new DefaultFileProvider(paks, SearchOption.TopDirectoryOnly, new VersionContainer(EGame.GAME_Valorant),
             StringComparer.OrdinalIgnoreCase);
-        p.MappingsContainer = new FileUsmapTypeMappingsProvider(mappings);
+        try {
+            p.MappingsContainer = new FileUsmapTypeMappingsProvider(mappings);
+        } catch (Exception e) {
+            throw new SettingsException($"VAL_MAPPINGS: {mappings} is not a whole file of type mappings ({e.Message})");
+        }
         p.Initialize();
         p.SubmitKey(new FGuid(), key);
         // part of the packages opens without a key, so a wrong one would only show later as missing models

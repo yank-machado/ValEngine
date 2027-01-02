@@ -14,6 +14,7 @@ static class DataFiles {
         new("Sky.map", "sky", (p, file) => Done(() => new Map(p, "Ascent").ConvertSky(file))),
         new("Bot.bot", "bot", (p, file) => Done(() => new Weapon(p).Bot(file))),
         new("Spike.spike", "spike", (p, file) => Done(() => new Weapon(p).Spike(file))),
+        new("Deathmatch.dm", "deathmatch", (p, file) => Done(() => new Weapon(p).Deathmatch(file))),
         new("Impacts.fx", "impacts", (p, file) => Done(() => new Weapon(p).Impacts(file))),
         new("WeaponStats.txt", "table", Stats.Table),
         .. Weapon.AgentsWithAbilities.Select(a => new Single(a.File, null, (p, file) => Done(() => new Weapon(p).Abilities(a.Agent, file)))),

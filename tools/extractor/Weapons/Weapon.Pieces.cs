@@ -16,23 +16,35 @@ using CUE4Parse.UE4.Objects.Meshes;
 // Extra pieces of the skins and sights.
 sealed partial class Weapon {
     // the same extra pieces, but of the sight and the silencer: attached to a bone of theirs
-    readonly List<(string Mesh, string Point, Pose P, string Tint)> ofPieces = [];
+    readonly List<(string Mesh, string Point, Pose P, string[] Tint)> ofPieces = [];
 
-    List<(string Mesh, string Point, Pose P, string Tint)> Extras(List<UObject> skinPack) {
-        var r = new List<(string, string, Pose, string)>();
+    // Tint: the materials that replace the ones of the piece, slot by slot; empty keeps the piece's own.
+    List<(string Mesh, string Point, Pose P, string[] Tint)> Extras(List<UObject> skinPack) {
+        var r = new List<(string, string, Pose, string[])>();
         void Hand() {
             if (Grips(skinPack) is { Length: > 0 } hand && hand[Holds % hand.Length] is var thisOne) {
                 itsAttached = r.Count;
-                Put(Stats.Package(OfOption(thisOne, "Mesh")), (OfOption(thisOne, "Socket") as FName?)?.Text ?? Socket("Bottom Socket"));
+                Put(Stats.Package(OfOption(thisOne, "Mesh")), (OfOption(thisOne, "Socket") as FName?)?.Text ?? Socket("Bottom Socket"),
+                    Painted(Grips(pieceColors), Holds % hand.Length));
             }
-            if (Sides(skinPack) is { Length: > 0 } side)
-                Put(Stats.Package(OfOption(side[Holds % side.Length], "Mesh")), Socket("SideSocket"));
-            Put(Stats.Package(Stats.Value(skinPack, "Rear Sight")), Socket("RearSightSocket"));
-            Put(Stats.Package(Stats.Value(skinPack, "Front Sight")), Socket("FrontSightSocket"));
+            // every side piece goes in the file, and the game picks one
+            var side = Sides(skinPack);
+            for (var i = 0; i < side.Length; i++)
+                Put(Stats.Package(OfOption(side[i], "Mesh")), $"{Names.OptionPrefix}{i}/{side.Length}>{Socket("SideSocket")}",
+                    // the first option is the laser, and its beam has a color of its own
+                    [.. Painted(Sides(pieceColors), i), "", i == 0 ? OfColor("Laser Color") : ""]);
+            Put(Stats.Package(Stats.Value(skinPack, "Rear Sight")), Socket("RearSightSocket"), ["", OfColor("Tritium Override")]);
+            Put(Stats.Package(Stats.Value(skinPack, "Front Sight")), Socket("FrontSightSocket"), ["", OfColor("Tritium Override")]);
         }
         string Socket(string field) => (Stats.Value(skinPack, field) as FName?)?.Text ?? "None";
-        void Put(string? mesh, string socket) {
-            if (mesh != null) r.Add((mesh, socket, new(Quaternion.Identity, Vector3.Zero, Vector3.One), pieceColor));
+        string OfColor(string field) => (Stats.Value(pieceColors, field) as FPackageIndex)?.ResolvedObject?.GetPathName() ?? "";
+        // The color repeats the list of options of the skin, in the same order, with the material of each piece (Recon). Others have
+        // a single material for every option (Phaseguard).
+        string[] Painted(FStructFallback[] options, int chosen) => [options.Length == 0 ? OfColor("Attachment Material Override")
+            : (OfOption(options.ElementAtOrDefault(chosen) ?? new(), "MaterialOverride") as FPackageIndex)?.ResolvedObject?.GetPathName()
+            ?? ""];
+        void Put(string? mesh, string socket, string[] tint) {
+            if (mesh != null) r.Add((mesh, socket, new(Quaternion.Identity, Vector3.Zero, Vector3.One), tint));
         }
         if (Stats.Value(skinPack, "VFX Meshes") is not UScriptArray l) {
             Hand();
@@ -46,7 +58,7 @@ sealed partial class Weapon {
             var e = V("Scale") as FVector? ?? FVector.OneVector;
             r.Add((Stats.Package(V("Mesh")) ?? "", (V("AttachSocket") as FName?)?.Text ?? "None",
                 new(new((float)g.X, (float)g.Y, (float)g.Z, (float)g.W), new((float)o.X, (float)o.Y, (float)o.Z),
-                new((float)e.X, (float)e.Y, (float)e.Z)), (V("Material") as FPackageIndex)?.ResolvedObject?.GetPathName() ?? ""));
+                new((float)e.X, (float)e.Y, (float)e.Z)), [(V("Material") as FPackageIndex)?.ResolvedObject?.GetPathName() ?? ""]));
         }
         Hand();
         return r;
@@ -154,7 +166,7 @@ sealed partial class Weapon {
                 Times("Scale", 1));
             ofPieces.AddRange(Extras(c).Select(e => e with { Point = (sight != null ? Names.Piece0Prefix : Names.Piece1Prefix)
                 + e.Point, Tint = Stats.Value(c, "VFX Material Override") is FPackageIndex { IsNull: false } vm
-                ? vm.ResolvedObject?.GetPathName() ?? e.Tint : e.Tint }));
+                && vm.ResolvedObject?.GetPathName() is {} all ? [all] : e.Tint }));
             l.Add((sight != null ? 0 : 1, (Stats.Value(c, "SocketName") as FName?)?.Text ?? (sight != null ? "Reflex" : "Barrel"),
                 sight != null ? 1 : scale, mesh, tint, c));
         }

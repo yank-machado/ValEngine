@@ -1,5 +1,6 @@
 // New versions, as the player sees them: what is there, the button and how the download goes. The work is in src/update.
 #include "app/app.h"
+#include "game/ui/language.h"
 #include "update/install.h"
 #include <algorithm>
 #include <cstdio>
@@ -24,9 +25,9 @@ void App::pollUpdater() {
     }
     const auto view = program.updater->view();
     if (view.stage == Stage::Offered && !updateReady() && chat.isNews("version", view.version))
-        chat.say(ChatLog::Channel::System, "Version " + view.version + " is available: Esc, then Update", time);
+        chat.say(ChatLog::Channel::System, tr("Version ") + view.version + tr(" is available: Esc, then Update"), time);
     if (const std::string& failed = program.notOpened; !failed.empty() && chat.isNews("not opened", failed))
-        chat.say(ChatLog::Channel::Warning, "The new version did not open, and this one came back", time);
+        chat.say(ChatLog::Channel::Warning, tr("The new version did not open, and this one came back"), time);
     // the press of the button goes as far as opening the new version, but never in the middle of a fight
     if (view.stage == Stage::Ready && ui.menuOpen && !std::exchange(program.restarted, true)) openUpdate(level.name);
 }
@@ -48,24 +49,24 @@ void App::updateButton(bool isSide) {
     const auto megabytes = [](uint64_t b) { return std::to_string((b + (1 << 19)) >> 20); };
     bool on = true;
     if (updateReady()) label = "UPDATE AND RESTART";
-    else if (view.stage == Stage::Offered) label = "UPDATE", text = "Version " + view.version + " is available";
-    else if (view.stage == Stage::Downloading) label = "CANCEL", text = "Downloading " + megabytes(view.done) + " of " + megabytes(view.total) + " MB";
-    else if (view.stage == Stage::Preparing) label = "CANCEL", text = "Preparing version " + view.version;
-    else if (view.stage == Stage::Cancelling) label = "CANCEL", text = "Cancelling", on = false;
-    else if (view.stage == Stage::Failed) label = "TRY AGAIN", text = view.error;
+    else if (view.stage == Stage::Offered) label = "UPDATE", text = tr("Version ") + view.version + tr(" is available");
+    else if (view.stage == Stage::Downloading) label = "CANCEL", text = tr("Downloading ") + megabytes(view.done) + tr(" of ") + megabytes(view.total) + " MB";
+    else if (view.stage == Stage::Preparing) label = "CANCEL", text = tr("Preparing version ") + view.version;
+    else if (view.stage == Stage::Cancelling) label = "CANCEL", text = tr("Cancelling"), on = false;
+    else if (view.stage == Stage::Failed) label = "TRY AGAIN", text = tr(view.error);
     if (!program.notOpened.empty() && (!label || view.stage == Stage::Offered))
-        text = "The new version did not open, and this one came back." + (label ? " " + text : "");
+        text = tr("The new version did not open, and this one came back.") + (label ? " " + text : "");
     if (!label && text.empty()) return;
 
     const bool cancels = label && std::string(label) == "CANCEL";
     const auto look = cancels ? MenuKit::Look::Plain : MenuKit::Look::Green;
     bool pressed = false;
     if (isSide) {
-        if (label) pressed = kit.side(label, look, on);
+        if (label) pressed = kit.side(tr(label), look, on);
         if (!text.empty()) kit.sideText(text);
     } else {
         if (!text.empty()) kit.middle(HudArt::Regular, 10, {kit.center(), 970}, text, view.stage == Stage::Failed ? MenuKit::red() : MenuKit::cream(.75f));
-        if (label) pressed = kit.bottom(label, 0, look, on);
+        if (label) pressed = kit.bottom(tr(label), 0, look, on);
         if (cancels && view.total) {
             const float part = float(double(view.done) / double(view.total));
             kit.art.rect({kit.center() - 110, 1046}, {220, 3}, MenuKit::cream(.2f));

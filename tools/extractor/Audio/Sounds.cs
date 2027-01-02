@@ -104,6 +104,7 @@ sealed partial class Sounds(DefaultFileProvider game) {
         public float Recovery, Crosses;
         public int Times = 1;
         public float Quieter, Louder;  // how much the volume of each play varies, in dB
+        public float Gap = -1, GapVaries;  // of an ambience: seconds of silence before it is rolled again, and how much more at most; -1: never
         public float Enters;  // seconds it takes to come in
         public float Bends;  // cents at the end of the parameters of the game that change its pitch, and the opposite at the other end
     }
@@ -119,13 +120,16 @@ sealed partial class Sounds(DefaultFileProvider game) {
     // Everything of a sequence, one after the other, and what repeats says so. Without it, only the first of the sequence: what the
     // weapons and the steps were made with.
     public bool Whole;
+    // The sounds of a place: all the volumes and distances above each one, what repeats and after how long.
+    public bool Ambient;
+    readonly Dictionary<uint, Variant> known = [];  // several places share the same audio
     public void Tie(string side, uint state) => (Choices[3156620003], Choices[371136036]) = (WwiseFnv.GetHash(side), state);
     static readonly uint SurfaceGroup = WwiseFnv.GetHash("SurfaceType"), TeamGroup = WwiseFnv.GetHash("Team"), Self = WwiseFnv.GetHash("Self");
-    // Two types have another name in the sounds. The one of EtherGlass, the radianite, is not known, only its number: of the types
-    // left without a sound it is the only one that bullets go through, and the list follows the order of the types.
-    static readonly uint[] SurfaceNames = [.. Enumerable.Range(0, 64).Select(i => Weapon.SurfaceName(i) switch {
-        "EtherGlass" => 2391167047, "BubbleCage" => WwiseFnv.GetHash("Bubble_Cage"), var n => WwiseFnv.GetHash(n)
-    })];
+    // Two types have another name in the sounds. EtherGlass, the radianite, sounds like glass: its physical material (M_EtherGlass) says so,
+    // in AudioSurfaceType.
+    static readonly uint[] SurfaceNames = [.. Enumerable.Range(0, 64).Select(i => WwiseFnv.GetHash(Weapon.SurfaceName(i) switch {
+        "EtherGlass" => "Glass", "BubbleCage" => "Bubble_Cage", var n => n
+    }))];
     const uint HitGroup = 2626885295;
     static readonly uint Shooter = WwiseFnv.GetHash("Shooter");  // hit sound: who fired, who took it or who spectates
     // Property ids in this Wwise version: 0 volume (dB), 2 pitch (cents), 5 bus volume, 6 gain (dB), 59 delay (s).
@@ -134,11 +138,14 @@ sealed partial class Sounds(DefaultFileProvider game) {
     readonly Dictionary<uint, object> ofInit = [];  // the buses are only in the Init bank, which no event loads
     static float Prop(BaseHierarchy b, int id) => b.PropBundle.Props.Where(p => p.Id == id).Select(p => p.Value.f32)
         .FirstOrDefault();
+    // What the app moves while the sound of a fall plays, so it stays out of its volume (src/app/ropes.cpp).
+    bool falls;
+    static readonly uint[] followed = [WwiseFnv.GetHash("Aud_Velocity"), WwiseFnv.GetHash("DistanceToKillPlane")];
     // Volume the game parameters add, at the initial value of each. The dB curve stores gain minus 1; -1 is mute.
     float Parameters(AkRtpc[] l, params int[] whichOnes) {
         float db = 0;
         foreach (var r in l)
-            if (whichOnes.Contains((int)r.ParamId) && r.RtpcType.ToString() == "GameParameter"
+            if (!(falls && followed.Contains(r.RtpcId)) && whichOnes.Contains((int)r.ParamId) && r.RtpcType.ToString() == "GameParameter"
                 && Initial().TryGetValue(r.RtpcId, out var x) && r.ConversionTable.GraphPoints is { Length: > 0 } g) {
                 var k = Array.FindLastIndex(g, p => p.From <= x);
                 float y;
@@ -190,7 +197,7 @@ sealed partial class Sounds(DefaultFileProvider game) {
     int Language(Hierarchy h) => h.Data is not HierarchySoundSfxVoice s ? 2
         : looseParts.TryGetValue(s.Source.SourceId.ToString(), out var c) ? c.Contains("/en-US/") ? 0 : 1
         : InBanks.Contains(s.Source.SourceId.ToString()) ? 1 : 2;
-    // Volume by distance: the first curve of the attenuation tied to the sound (property 70).
+    // Volume by distance: the first curve of the attenuation tied to the sound (property 70), or to the nearest node above it that has one.
     // Comes out as gain every 250 uu, from 0 to 10000. The game stores gain minus 1 and the shape of each segment.
     public const int CurvePoints = 41;
     static float Shape(string f, float t) => f switch { "Constant" => 0, "Log3" => 1 - MathF.Pow(1 - t, 3),
@@ -198,7 +205,7 @@ sealed partial class Sounds(DefaultFileProvider game) {
         "Sine" => MathF.Sin(t * MathF.PI / 2), "InvSCurve" => t < .5f ? MathF.Sin(t * MathF.PI) / 2 : 1 - MathF.Sin(t * MathF.PI) / 2,
         "SCurve" => (1 - MathF.Cos(t * MathF.PI)) / 2, "SineRecip" => 1 - MathF.Cos(t * MathF.PI / 2), _ => t };
     float[] Distance(BaseHierarchy b) {
-        var id = b.PropBundle.Props.Where(p => p.Id == 70).Select(p => p.Value.u32).FirstOrDefault();
+        var id = Chain(b).SelectMany(q => q.PropBundle.Props).Where(p => p.Id == 70).Select(p => p.Value.u32).FirstOrDefault(i => i != 0);
         if (id == 0 || Datum(id) is not HierarchyAttenuation a || a.Curves.Length == 0)
             return [.. Enumerable.Repeat(1f, CurvePoints)];
         Log.Step("Distance curve",
@@ -299,7 +306,7 @@ sealed partial class Sounds(DefaultFileProvider game) {
         void Rt(AkRtpc[] l) {
             foreach (var r in l)
                 Console.WriteLine(
-                    $"      rtpc {r.RtpcId} {r.RtpcType} value {(Initial().TryGetValue(r.RtpcId, out var v) ? v : float.NaN)} param {r.ParamId} {r.ConversionTable.Scaling}: {string.Join(" ", r.ConversionTable.GraphPoints.Select(p => $"{p.From:0.##}:{p.To:0.##}"))}");
+                    $"      rtpc {r.RtpcId} {r.RtpcType} value {(Initial().TryGetValue(r.RtpcId, out var v) ? v : float.NaN)} param {r.ParamId} {r.ConversionTable.Scaling}: {string.Join(" ", r.ConversionTable.GraphPoints.Select(p => $"{p.From:0.##}:{p.To:0.##}:{p.Interpolation}"))}");
         }
         void Es(AkStateGroup[] l) {
             foreach (var g in l)
@@ -382,6 +389,7 @@ sealed partial class Sounds(DefaultFileProvider game) {
     public List<Voice> Voices(string evt) {
         Event(evt);
         KnowsSurface = false;
+        falls = evt.Contains("KillPlaneFalling");
         var r = new List<Voice>();
         float dbAction = 0, actionDelay = 0, enters = 0;
         void Walk(uint id) {
@@ -463,24 +471,31 @@ sealed partial class Sounds(DefaultFileProvider game) {
             var v = new List<Variant>();
             var circles = false;  // the sound itself repeats without end (property 58, Loop, at zero): music
             foreach (var i in ids)
-                if (Node(i).First().Data is HierarchySoundSfxVoice s && Audio(s.Source.SourceId) is { Length: > 44 } d) {
-                    var (p, c, t) = WwiseVorbis.Read(d);
-                    v.Add(new(p, c, t));
+                if (Node(i).First().Data is HierarchySoundSfxVoice s
+                    && (known.TryGetValue(s.Source.SourceId, out var one) ? one : Audio(s.Source.SourceId) is { Length: > 44 } d
+                        && WwiseVorbis.Read(d) is var (p, c, t) ? new(p, c, t) : null) is {} variant) {
+                    v.Add(variant);
+                    if (Ambient) known[s.Source.SourceId] = variant;
                     circles |= s.BaseParams.PropBundle.Props.Any(q => q.Id == 58 && q.Value.u32 == 0);
                 }
             if (v.Count == 0) return;
             var af = b.PropBundle.PropRanges.Where(p => p.Id == 2).ToArray();
             var db = Itself(b) + Inherited(b.DirectParentId, b.OverrideBusId) + dbAction;
-            if (Surface != null) {
+            if (Surface != null || Ambient) {
                 // here the variation, the delay and the distance are written in the nodes above the sounds
                 float Sum(int id) => Chain(b).Sum(q => Prop(q, id));
                 float Low(int id) => Chain(b).Sum(q => q.PropBundle.PropRanges.Where(p => p.Id == id).Select(p => p.Min.f32).FirstOrDefault());
                 float High(int id) => Chain(b).Sum(q => q.PropBundle.PropRanges.Where(p => p.Id == id).Select(p => p.Max.f32).FirstOrDefault());
                 var cents = Sum(2);
                 r.Add(new(db, Sum(59) + actionDelay, cents + Low(2), cents + High(2), v,
-                    Distance(Chain(b).FirstOrDefault(q => q.PropBundle.Props.Any(p => p.Id == 70 && p.Value.u32 != 0)) ?? b))
+                    Distance(b))
                     { Quieter = Low(0), Louder = High(0) });
-                if (!Whole) return;
+                if (Ambient && rep is { LoopCount: not 1 } && rep.PlaylistFlags.ToString().Contains("IsContinuous")) {
+                    var pause = (rep.TransitionTime ?? 0) / 1000;
+                    var lap = v.Min(x => x.Pcm.Length / (float)Math.Max(1, x.Channels * x.Rate));
+                    (r[^1].Gap, r[^1].GapVaries) = (rep.TransitionMode.ToString() == "TriggerRate" ? Math.Max(0, pause - lap) : rep.TransitionMode.ToString() == "Delay" ? pause : 0, High(59));
+                }
+                if (!Whole && !Ambient) return;
                 r[^1].Enters = enters;
                 r[^1].Bends = Chain(b).SelectMany(q => q.RtpcList).Where(p => (int)p.ParamId == 2 && p.RtpcType.ToString() == "GameParameter")
                     .Select(p => p.ConversionTable.GraphPoints[^1].To).DefaultIfEmpty().Max();
@@ -519,7 +534,7 @@ sealed partial class Sounds(DefaultFileProvider game) {
     static string Props(BaseHierarchy b) => string.Join(" ",
         b.PropBundle.Props.Select(p => $"p{p.Id}={p.Value.f32:0.##}")
         .Concat(b.PropBundle.PropRanges.Select(p => $"r{p.Id}={p.Min.f32:0.##}..{p.Max.f32:0.##}")))
-        + $" bus={b.OverrideBusId} parent={b.DirectParentId} rtpc={b.RtpcList.Length} states={b.StateGroups.Length}";
+        + $" bus={b.OverrideBusId} parent={b.DirectParentId} rtpc={b.RtpcList.Length} states={b.StateGroups.Length} max={b.AdvSettingsParams?.MaxNumInstance} {b.AdvSettingsParams?.AdvSettingsFlags}";
     public void Tree(string evt) {
         Event(evt);
         Tree(WwiseFnv.GetHash(evt), 0, []);

@@ -83,7 +83,7 @@ int main() {
         c.skin(false, reader, "Prime", 3);
         check(c.log().lines().size() == 1 && c.log().lines().back().channel == Channel::Error && c.log().lines().back().text.starts_with("Could not read Prime: "),
             "   and the same line says that it failed");
-        c.notice("The read failed. See read.log", reader, 3);
+        c.notice("The read failed. See the log below.", reader, 3);
         check(c.log().lines().size() == 1, "   and the notice of the window does not repeat it");
         c.notice("The Vandal is ready", reader, 4);
         check(ends(c, 2, Channel::System, "The Vandal is ready"), "   another notice is told");

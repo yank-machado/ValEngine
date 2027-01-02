@@ -53,6 +53,7 @@ static class Names {
     public const string Blood = "sangue";
     public const string Piece = "peca";
     public const string Piece0Prefix = "peca0:";
+    public const string OptionPrefix = "option>";
     public const string Piece1Prefix = "peca1:";
     public const string Sight = "mira";
     public const string SightOpen = "miraabre";

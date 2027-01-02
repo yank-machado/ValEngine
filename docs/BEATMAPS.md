@@ -22,7 +22,8 @@ tap 2.0 0.30 0.35
 hold 6.5 0.50 0.50 1000
 ```
 
-- `video`: a file beside the beatmap or a full path.
+- `video`: a file beside the beatmap or a full path on a drive. A network address (`\\server\...`) is not opened, since a beatmap may come
+  from anybody: the file of that name beside the beatmap is used instead.
 - `approach`, `perfect`, `late`: milliseconds to prepare, around the timing for a perfect, and after the timing before a miss.
 - `size`: radius of the orbs, compared to the height of the video.
 - `bpm`, `first_beat`, `division`: beat grid of the editor.

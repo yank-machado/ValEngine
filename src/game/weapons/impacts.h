@@ -41,6 +41,7 @@ public:
     void clearInside(const Box& box);  // the marks on something that moves or breaks
     void ofPart(const std::string& effect, const Matrix& where, bool stays = false);  // of the map; stays: until endOfPart
     void endOfPart(const std::string& effect);
+    bool hasOfPart(const std::string& effect) const;  // also true while there is nothing to show
     float deviation = 0;
     int lastSurface = -1, lastTable = -1;
     // What is wrong in a wall that a bullet touched, until someone reads it.

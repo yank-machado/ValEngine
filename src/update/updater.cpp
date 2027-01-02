@@ -1,4 +1,5 @@
 #include "update/updater.h"
+#include "game/ui/language.h"  // only for trLater: the game translates them when it shows them
 #include <windows.h>
 #include <algorithm>
 #include <fstream>
@@ -135,9 +136,9 @@ void Updater::State::prepare() {
     const Offer o = *offer;
     const fs::path folder = play / L"update", file = folder / L"package.zip", next = play / L"next";
     std::error_code e;
-    if (fs::exists(next, e)) throw std::runtime_error("Another update is already waiting.");
+    if (fs::exists(next, e)) throw std::runtime_error(trLater("Another update is already waiting."));
     fs::remove_all(folder, e);
-    if (!fs::create_directories(folder / L"opened", e)) throw std::runtime_error("The folder of the game cannot be written to.");
+    if (!fs::create_directories(folder / L"opened", e)) throw std::runtime_error(trLater("The folder of the game cannot be written to."));
 
     // .NET only comes when it is not the one that is here
     const Package& package = firstLine(play / L"extractor" / L"runtime.txt") == o.runtime ? o.programs : o.whole;
@@ -145,22 +146,22 @@ void Updater::State::prepare() {
         const std::lock_guard hold(lock);
         view.total = package.size;
     }
-    if (const auto room = fs::space(play, e); !e && room.available < package.size * 5) throw std::runtime_error("There is not enough space on the disk.");
+    if (const auto room = fs::space(play, e); !e && room.available < package.size * 5) throw std::runtime_error(trLater("There is not enough space on the disk."));
     const bool came = download(source, "/download/v" + shortVersion(o.version) + "/" + package.name, package.size, file, cancel, [&](uint64_t done) {
         const std::lock_guard hold(lock);
         view.done = done;
     });
     stop();
-    if (!came || fs::file_size(file, e) != package.size) throw std::runtime_error("The download did not finish. Check your internet and try again.");
+    if (!came || fs::file_size(file, e) != package.size) throw std::runtime_error(trLater("The download did not finish. Check your internet and try again."));
     {
         const std::lock_guard hold(lock);
         if (view.stage == Downloading) view.stage = Preparing;
     }
-    if (sha256Of(file) != package.sha256) throw std::runtime_error("The file that came is not the right one, and was not used.");
+    if (sha256Of(file) != package.sha256) throw std::runtime_error(trLater("The file that came is not the right one, and was not used."));
     stop();
 
     // every name is looked at before anything is opened
-    const char* const bad = "The package is not as expected, and was not used.";
+    const char* const bad = trLater("The package is not as expected, and was not used.");
     if (!runTar(folder, L"-tf package.zip", L"list.txt")) throw std::runtime_error(bad);
     std::ifstream list(folder / L"list.txt");
     for (std::string entry; std::getline(list, entry);) {
@@ -169,7 +170,7 @@ void Updater::State::prepare() {
     }
     list.close();
     stop();
-    if (!runTar(folder, L"-xf package.zip -C opened", L"log.txt")) throw std::runtime_error("The package could not be opened. Is there space on the disk?");
+    if (!runTar(folder, L"-xf package.zip -C opened", L"log.txt")) throw std::runtime_error(trLater("The package could not be opened. Is there space on the disk?"));
     const fs::path opened = folder / L"opened", ready = folder / L"ready";
     std::map<std::string, fs::path> files;  // by where each one goes
     for (const auto& f : fs::recursive_directory_iterator(opened)) {
@@ -185,13 +186,13 @@ void Updater::State::prepare() {
         stop();
         fs::create_directories((ready / place).parent_path());
         fs::rename(from, ready / place);
-        if (!settle(ready / place)) throw std::runtime_error("The update could not be written to the disk.");
+        if (!settle(ready / place)) throw std::runtime_error(trLater("The update could not be written to the disk."));
     }
 
     // from here on it is installed, now or the next time the game opens
     const std::lock_guard hold(lock);
     stop();
-    if (!MoveFileExW(ready.c_str(), next.c_str(), MOVEFILE_WRITE_THROUGH)) throw std::runtime_error("The update could not be put in its place.");
+    if (!MoveFileExW(ready.c_str(), next.c_str(), MOVEFILE_WRITE_THROUGH)) throw std::runtime_error(trLater("The update could not be put in its place."));
     fs::remove_all(folder, e);
     view.stage = Ready;  // too late to cancel
 }

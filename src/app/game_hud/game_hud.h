@@ -57,9 +57,32 @@ public:
 
     struct Board {
         static constexpr float kColumns = 534;  // width all of them share
-        std::string face, name, place;
+        std::string face, name, place;  // place: of the match, under all of them
         bool alive = true;
         std::vector<Column> columns;
+        bool me = true;
+    };
+
+    // One of those alone in a deathmatch, at the top of the screen.
+    struct Card {
+        std::string face;
+        int score = 0;
+        bool me = false;
+    };
+
+    // The panel that says who is about to win.
+    struct Announcement {
+        std::string title, name, face;
+        int number = 0;
+        bool me = false;
+        float since = 0;  // seconds
+    };
+
+    // The kills in a row of a deathmatch and the time there is for the next one.
+    struct Streak {
+        std::string title;
+        float left = 0;  // of the bar, from 0 to 1
+        float since = 0;  // seconds since the last kill
     };
 
     // The end of a round.
@@ -98,9 +121,13 @@ public:
     void drawKills();
     // Of what is at hand. place: where a point of the panel, in units from its center, is on the screen
     void drawDefuse(int key, float progress);  // progress: from 0 to 1, or below 0 while it can be done and is not
+    void drawUse(int key, const std::string& what);  // on the screen
     void drawUse(int key, const std::string& what, bool ready, const std::function<ImVec2(ImVec2)>& place);
     void drawTop(const Top& top);
-    void drawBoard(const Board& board);
+    void drawBoard(const std::vector<Board>& rows);  // the titles and the place are those of the first one
+    void drawCards(const std::vector<Card>& cards, int goal, double clock);  // the best first
+    void drawAnnouncement(const Announcement& a);
+    void drawStreak(const Streak& s);
     void drawChat(const ChatLog& chat, bool open, bool popups, const std::string& hint);  // popups: what comes while closed; hint: in the bar
     void scrollChat(float notches);  // up, to what is older
     void drawVersion(const std::string& version);  // in the corner; it can be empty
@@ -125,6 +152,7 @@ private:
     double now_ = 0;
     float chatScroll_ = 0;  // units up from the newest line
     void drawUltimate(const Top& top, float x);
+    void drawClock(double seconds);
     Ultimate ultimate_ = Ultimate::None;
     double ultimateSince_ = 0;
     std::vector<Row> rows_;

@@ -274,12 +274,15 @@ static void climb(ID3D11DeviceContext* x, ID3D11Buffer* b, const void* p, size_t
     }
 }
 
-void Paints::frame(ID3D11DeviceContext* x, const PaintFrame& q) {
+float paintTime() {
     static const auto t0 = std::chrono::steady_clock::now();
+    return std::chrono::duration<float>(std::chrono::steady_clock::now() - t0).count();
+}
+
+void paintCamera(const PaintFrame& q, float v[256][4]) {
     static float before = 0;
-    const float t = std::chrono::duration<float>(std::chrono::steady_clock::now() - t0).count(), dt = t - before;
+    const float t = paintTime(), dt = t - before;
     before = t;
-    float v[256][4]{};
     auto line = [&](int i, float a, float b, float d, float e) {
         v[i][0] = a;
         v[i][1] = b;
@@ -306,6 +309,7 @@ void Paints::frame(ID3D11DeviceContext* x, const PaintFrame& q) {
         vector(b + 6, f, 0);
         line(b + 7, 0, 0, 0, 1);
     }
+    line(47, 0, 0, 5, 0);  // of the view to the screen: with perspective
     for (int b : {60, 64}) {
         vector(b, r * (tx * 2 / q.width), 0);
         vector(b + 1, u * (-ty * 2 / q.height), 0);
@@ -332,6 +336,11 @@ void Paints::frame(ID3D11DeviceContext* x, const PaintFrame& q) {
     line(159, 0, t, t, dt);
     line(174, PaintFrame::kMapScale.x, PaintFrame::kMapScale.y, PaintFrame::kMapScale.z, 1);
     line(212, 0, 0, 8, 0);
+}
+
+void Paints::frame(ID3D11DeviceContext* x, const PaintFrame& q) {
+    float v[256][4]{};
+    paintCamera(q, v);
     climb(x, cb_[kCamera].Get(), v, sizeof v);
     float s[16][4]{};
     std::memcpy(s[0], &q.sunColor, 12);

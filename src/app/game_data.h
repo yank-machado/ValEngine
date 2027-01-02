@@ -9,7 +9,7 @@
 #include <vector>
 
 // In the order the screen and the chat tell of them.
-enum class GameData { Hud, Knife, Hands, Agents, Impacts, Surfaces, Voices, Banners, Stats, Sky, Spike, Abilities, Ascent, Bot, Icons, Count };
+enum class GameData { Hud, Knife, Hands, Agents, Impacts, Surfaces, Voices, Banners, Stats, Sky, Spike, Deathmatch, Abilities, Ascent, Bot, Icons, Count };
 
 struct GameDataInfo {
     const char* file;  // inside the data folder: a file, or the folder of many

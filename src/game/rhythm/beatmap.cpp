@@ -54,6 +54,13 @@ double Beatmap::snap(double time) const {
     return std::max(0., firstBeat + std::round((time - firstBeat) / step) * step);
 }
 
+// Only looking for a file of another computer already makes Windows sign in there, and a beatmap may come from anybody: the video has to be on a
+// drive, or on the same share as the beatmap.
+static bool mayOpen(const std::filesystem::path& video, const std::filesystem::path& beatmap) {
+    const auto root = video.root_name().native();
+    return root.empty() || (root.size() == 2 && root[1] == L':') || root == beatmap.root_name().native();
+}
+
 static bool readBeatmap(const std::filesystem::path& file, Beatmap& map, std::string& error) {
     std::ifstream in(file);
     std::string line;
@@ -103,7 +110,8 @@ static bool readBeatmap(const std::filesystem::path& file, Beatmap& map, std::st
     if (m.end > 0 && m.end <= m.start) m.end = 0;
     // a video that travels together with the beatmap
     std::error_code e;
-    if (m.video.is_relative()) m.video = file.parent_path() / m.video;
+    if (!mayOpen(m.video, file)) m.video = file.parent_path() / m.video.filename();
+    else if (m.video.is_relative()) m.video = file.parent_path() / m.video;
     else if (!std::filesystem::exists(m.video, e))
         if (const auto here = file.parent_path() / m.video.filename(); std::filesystem::exists(here, e)) m.video = here;
     if (m.title.empty()) m.title = textOf(file.stem());

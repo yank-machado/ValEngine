@@ -43,14 +43,46 @@ struct Contacts {
     float groundZ = -1e30f;
 };
 
+// Landing on an edge, as the game's own code does it (IsValidLandingSpot and ComputeFloorDist): what is barely touched at the side
+// of the body does not hold it, and whoever falls onto an edge higher than the feet is taken up to it, standing or crouched.
+constexpr float kBarely = 0.15f;
+constexpr float kStepUp = 45;  // MaxStepHeight: no edge higher than this above the feet
+constexpr float kHolds = 0.7f;  // of the radius: how far from an edge the round base still stands on it; taking the body there is ours
+static float pulledUp(float radius, float height) { return std::min(kStepUp, .9f * (height * .5f - radius)); }
+
+// An edge with the wall going on right above it, as where two pieces of a wall meet: nothing to stand on.
+static bool insideWall(const GroundContact& t, const Vec3& body, const World& world) {
+    const Vec3 in{t.point.x - body.x, t.point.y - body.y, 0};
+    const float away = std::hypot(in.x, in.y);
+    if (away < 1) return false;
+    const Vec3 above = t.point + Vec3{0, 0, 2}, way = in * (1 / away);
+    return world.raycast(above - way * 2, above + way * 2, true).found;
+}
+
 // Pushes the capsule out of the geometry and removes the velocity against each surface.
 static Contacts detach(Player& j, float radius, float stair, const World& world) {
     Contacts c;
     for (int i = 0; i < 8; i++) {
         const GroundContact t = world.deeper(j.pos, radius, j.height);
         if (!t.found || t.background <= kSlack * .5f) break;
+        const bool edge = t.faceZ >= kWalkable && t.n.z > 0 && t.n.z < t.faceZ - 0.05f, seam = edge && insideWall(t, j.pos, world);
+        const float sideways = std::hypot(t.point.x - j.pos.x, t.point.y - j.pos.y);
+        // Whoever falls onto an edge ends up on top of it at once; the camera gets there gradually.
+        if (const float up = t.point.z - j.pos.z; !j.onGround && edge && !seam && j.vel.z <= 0 && t.n.z < kWalkable
+            && sideways < radius - kBarely && up <= pulledUp(radius, j.height)) {
+            const float in = std::max(0.f, 1 - radius * kHolds / sideways);
+            const Vec3 top{j.pos.x + (t.point.x - j.pos.x) * in, j.pos.y + (t.point.y - j.pos.y) * in, t.point.z + kSlack};
+            if (free(top, radius, j.height, world)) {
+                j.smooth = std::clamp(j.smooth - (top.z - j.pos.z), -stair, stair);
+                j.pos = top;
+                j.vel.z = 0;
+                c.ground = true;
+                c.groundZ = std::max(c.groundZ, t.point.z);
+                continue;
+            }
+        }
         // Edge of a low floor: whoever walks climbs it in an arc, without losing speed.
-        if (j.onGround && t.faceZ >= kWalkable && t.n.z > 0.001f && t.n.z < kWalkable && t.point.z - j.groundZ <= stair) {
+        if (j.onGround && !seam && t.faceZ >= kWalkable && t.n.z > 0.001f && t.n.z < kWalkable && t.point.z - j.groundZ <= stair) {
             const float dist = radius - t.background, h2 = dist * dist * (1 - t.n.z * t.n.z);
             j.pos.z += std::sqrt(std::max(0.0f, radius * radius - h2)) - dist * t.n.z;
             c.ground = true;
@@ -58,9 +90,9 @@ static Contacts detach(Player& j, float radius, float stair, const World& world)
             if (j.vel.z < 0) j.vel.z = 0;
             continue;
         }
-        // In the air, the edge of a floor higher than the jump's peak is a wall: the base of the body counts as flat.
-        if (!j.onGround && t.faceZ >= kWalkable && t.n.z > 0 && t.n.z < t.faceZ - 0.05f
-            && t.point.z > std::max(j.peakFeet, j.pos.z) + 1) {
+        // In the air, the edge of a floor higher than what the jump reaches is a wall: the base of the body counts as flat.
+        if (!j.onGround && edge
+            && (t.point.z > j.pos.z + pulledUp(radius, j.height) || seam)) {
             const float h = std::sqrt(std::max(0.0f, 1 - t.n.z * t.n.z));
             if (h > 0.05f) {
                 const Vec3 n{t.n.x / h, t.n.y / h, 0};
@@ -73,7 +105,7 @@ static Contacts detach(Player& j, float radius, float stair, const World& world)
                 continue;
             }
         }
-        if (t.n.z > 0 && t.faceZ >= kWalkable) {
+        if (t.n.z > 0 && t.faceZ >= kWalkable && !seam && (j.onGround || sideways < radius - kBarely)) {
             c.ground = true;
             c.groundZ = std::max(c.groundZ, t.point.z);
         }
@@ -187,6 +219,107 @@ static bool againstBodies(Player& j, const MovementSettings& a, const World& wor
     return support;
 }
 
+namespace {
+    // Curve_RopeAscender_DesiredSpeed: how fast the body goes to the rope, by how far it is from it.
+    float pullTo(float away) {
+        constexpr float kFar = 500, kMost = 15000, kLeaves = 7.628391f * kFar, kArrives = 34.645374f * kFar;
+        const float t = std::min(away / kFar, 1.f), t2 = t * t, t3 = t2 * t;
+        return (t3 - 2 * t2 + t) * kLeaves + (t3 - t2) * kArrives + (3 * t2 - 2 * t3) * kMost;
+    }
+
+    // AngleToPlaneVsSpeed of ForceModule_RopeAscender: full speed up to 60 degrees of the plane, a fifth of it at 90.
+    float wayOf(float degrees) {
+        const float d = degrees <= 90 ? degrees : 180 - degrees;
+        const float v = d <= 60 ? 1 : 1 - .8f * (d - 60) / 30;
+        return std::clamp(degrees <= 90 ? v : -v, -.79f, .79f);
+    }
+
+    constexpr float kTagOnRope = .85f;  // TagModifier: how much of the slowdown of the hits counts
+    constexpr float kRopeReach = 220;  // UseDistance (UsableTunings, PC)
+
+    Vec3 limited(const Vec3& v, float most) {
+        const float size = std::sqrt(dot(v, v));
+        return size > most ? v * (most / size) : v;
+    }
+
+    Vec3 middleOf(const Player& j) { return j.pos + Vec3{0, 0, j.height * .5f}; }
+}
+
+bool reaches(const Player& j, const Rope& r) {
+    constexpr float kRadius = 42;
+    return !j.rope && j.tOffRope > r.holdsAfter && r.zone.touches(j.pos, kRadius, j.height) && r.nearest(middleOf(j)).away <= kRopeReach;
+}
+
+void holdRope(Player& j, const Rope& r) {
+    j.rope = &r;
+    j.tRope = j.ropeSpeed = 0;
+    j.mayJumpOff = j.onGround = false;
+}
+
+bool mayLetGo(const Player& j) { return j.rope && !j.rope->automatic && j.tRope > j.rope->leavesAfter; }
+
+// The fall counts from there.
+void letGo(Player& j) {
+    j.rope = nullptr;
+    j.tOffRope = j.ropeSpeed = 0;
+    j.peakFeet = j.pos.z;
+    j.output = j.apex = j.pos.z + j.height * .5f;
+}
+
+// JumpOff: to where the keys say, or backwards, with half of a jump.
+static void jumpOff(Player& j, const Command& c, const MovementSettings& a, float top) {
+    const float s = std::sin(c.yaw), k = std::cos(c.yaw);
+    Vec3 to{k * c.forward - s * c.side, s * c.forward + k * c.side, 0};
+    const float size = std::hypot(to.x, to.y);
+    to = size > 1e-4f ? to * (1 / size) : Vec3{-k, -s, 0};
+    to = to * (a.maxSpeed * a.weaponFactor * top * (c.walk ? a.walkFactor : 1));
+    to.z = 2 * a.jumpHeight / a.jumpTime;
+    j.vel = j.vel + limited(to - j.vel, j.rope->sideways);
+    letGo(j);
+}
+
+// ForceModule_RopeAscender: no gravity nor friction, only a force to the speed wanted, along the rope and towards it. False: let go of it.
+static bool stepRope(Player& j, const Command& c, const MovementSettings& a, const World& world, float dt, float tagged) {
+    const Rope& r = *j.rope;
+    j.tRope += dt;
+    if (!r.automatic) {
+        if (!c.jump && !c.jumpHeld) j.mayJumpOff = true;
+        else if (j.mayJumpOff) {
+            jumpOff(j, c, a, tagged);
+            return false;
+        }
+    }
+    const Rope::Place q = r.nearest(middleOf(j));
+    float way = r.automatic ? 1.f : 0.f;
+    if (const float size = std::hypot(c.forward, c.side); !r.automatic && size > 1e-4f) {
+        const float s = std::sin(c.yaw), k = std::cos(c.yaw), flat = std::cos(c.pitch);
+        const Vec3 look{k * flat, s * flat, std::sin(c.pitch)}, right{-s, k, 0};
+        const float side = -dot(r.plane, look * (c.forward / size) + right * (c.side / size));
+        way = wayOf(std::acos(std::clamp(side, -1.f, 1.f)) * 57.2957795f);
+    }
+    j.ropeSpeed = way * (c.walk ? r.walk : r.run) * (1 - (1 - tagged) * kTagOnRope);
+    const Vec3 middle = middleOf(j);
+    Vec3 wanted = q.ahead * j.ropeSpeed;
+    if (q.away > 1e-3f) wanted = wanted + (q.at - middle) * (pullTo(q.away) / q.away);
+    const Vec3 force = (wanted - j.vel) * (1 / dt), up = r.up * dot(force, r.up);
+    j.vel = j.vel + (limited(up, dot(up, j.vel) > 0 ? r.acceleration : r.braking) + limited(force - up, r.sideways)) * dt;
+    if (r.automatic) j.pos = j.pos + j.vel * dt;  // our choice: in the game it goes through the walls made only for who is off it
+    else {
+        moveHorizontal(j, dt, a, world);
+        j.pos.z += j.vel.z * dt;
+        if (detach(j, a.radius, 0, world).ground && j.vel.z < 0) j.vel.z = 0;
+    }
+    j.onGround = false;
+    j.peakFeet = j.pos.z;
+    j.output = j.apex = j.pos.z + j.height * .5f;
+    j.tLanded = 9;
+    // past the ends
+    const float next = r.nearest(middleOf(j)).key + way * .001f;
+    constexpr float kEndsAfter = .6f;  // of the force; the one of the rope is for the key
+    if (j.tRope >= kEndsAfter && (next < 0 || next > r.last())) letGo(j);
+    return true;
+}
+
 void stepMovement(Player& j, const Command& c, const MovementSettings& a, const World& world, float dt,
     const std::vector<OtherBody>* bodies) {
     // Crouching: the height changes gradually and only rises if there is room.
@@ -203,6 +336,17 @@ void stepMovement(Player& j, const Command& c, const MovementSettings& a, const 
         j.height = fresh;
     const float t = std::clamp((j.height - a.crouchedHeight) / std::max(1.0f, a.height - a.crouchedHeight), 0.0f, 1.0f);
     j.eye = a.crouchedEye + (a.standingEye - a.crouchedEye) * t;
+
+    if (j.rope) {
+        float held = 1;
+        for (size_t i = 0; i < j.tTagged.size(); i++) held = std::min(held, tagSlowdown(Tag(i), j.tTagged[i] + dt));
+        if (stepRope(j, c, a, world, dt, 1 + (held - 1) * a.slowWhenHit)) {
+            for (float& x : j.tTagged) x += dt;
+            j.smooth = j.smoothSpeed = j.climb = 0;
+            return;
+        }
+    }
+    j.tOffRope += dt;
 
     // Wanted direction; diagonal is not faster.
     const float s = std::sin(c.yaw), k = std::cos(c.yaw);

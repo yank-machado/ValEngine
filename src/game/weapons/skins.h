@@ -2,15 +2,34 @@
 #pragma once
 #include <filesystem>
 #include <string>
+#include <string_view>
 #include <vector>
 
-struct Skin { std::string name, color, level; };  // color and level are the paths of the files in the game
+struct Skin {
+    std::string name, color, level;  // original label and paths from the base list
+    std::string chinese, variant, terms;
+
+    std::string_view family() const;
+    std::string_view title() const;
+    std::string_view variantName() const;
+    std::string displayName() const;
+};
+
+class SkinQuery {
+public:
+    explicit SkinQuery(std::string_view input);
+    bool matches(const Skin* skin) const;  // null is the standard look
+private:
+    struct Term { std::string text; bool exclude; };
+    std::vector<std::vector<Term>> alternatives_;
+};
 
 class GameReader {
 public:
     ~GameReader();
     explicit GameReader(std::filesystem::path cache, const wchar_t* log = L"read.log");
     bool available() const { return !exe_.empty(); }
+    bool running() const { return process_ != nullptr; }
     bool init(const std::vector<std::string>& args);  // false if a read is already in progress or if it did not start
     void stop();  // ends the read; what was already saved stays
     int check();  // -1 nothing, 0 reading, 1 finished well, 2 failed
@@ -27,6 +46,7 @@ private:
 
 std::string screenLogLine(const std::string& logLine);  // empty when it is not meant to be shown
 std::vector<Skin> loadSkins(const std::filesystem::path& file);
+bool needsSkinText(const std::filesystem::path& file);
 
 // Progress of the extraction of all skins, taken from the log. False if there are no numbers yet.
 struct Progress {

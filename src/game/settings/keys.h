@@ -4,7 +4,7 @@
 #include <string>
 
 enum Action {
-    ActForward, ActBack, ActLeft, ActRight, ActJump, ActCrouch, ActWalk, ActPrimary, ActSecondary, ActMelee, ActFire, ActAim,
+    ActForward, ActBack, ActLeft, ActRight, ActJump, ActCrouch, ActWalk, ActPrimary, ActSecondary, ActMelee, ActLastWeapon, ActFire, ActAim,
         ActReload, ActInspect, ActUse, ActSpike, ActAbilityC, ActAbilityQ, ActAbilityE, ActUltimate, ActShop, ActScoreboard, ActChat, ActRestart, ActAngles, ActMarkPixel,
         kActionCount
 };

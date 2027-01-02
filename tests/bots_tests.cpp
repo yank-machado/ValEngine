@@ -194,8 +194,8 @@ int main() {
         Hit c = bumps(1.2f, 1, light, m);
         verifies("knife from the front", c.damage, 50, 50);
         verifies("   does not count as backstab", c.backstab, 0, 0);
-        verifies("   three swings kill with armor", float(bumps(1.2f, 1, light, m).killed) + 2
-            * float(bumps(1.2f, 1, light, m).killed), 2, 2);
+        verifies("   two swings do not kill with armor", bumps(1.2f, 1, light, m).killed, 0, 0);
+        verifies("   three swings kill with armor", bumps(1.2f, 1, light, m).killed, 1, 1);
         spawns(12);
         verifies("heavy from the front", bumps(1.2f, 1, strong, m).damage, 75, 75);
         verifies("   two kill with armor", bumps(1.2f, 1, strong, m).killed, 1, 1);
@@ -269,9 +269,50 @@ int main() {
         verifies("the sight takes 0.3 s to come back", sees(.1f), 0, 0);
         verifies("an eye behind it does nothing", sees(.4f), 1, 1);
         b.glares.clear();
-        b.unseen = true;
+        b.hidden = true;
         verifies("a hidden player is not seen", sees(.2f), 0, 0);
-        b.unseen = false;
+        b.hidden = false;
+    }
+    // A player that became a thing: who saw it change stares, shoots a little and gives up; the others pass by.
+    for (const int place : {0, 1, 2}) {
+        const bool saw = place == 0, near = place == 2;
+        b.rules = {};
+        b.rules.living = 1;
+        b.rules.mode = StandStill;
+        b.rules.distMin = near ? 200 : 900;
+        b.rules.distMax = near ? 340 : 1100;
+        int checked = 0, late = 0, close = 0, games = 200;
+        float first = 99, last = 0, all = 0;
+        for (int p = 0; p < games; p++) {
+            b.overlooks = false;
+            b.reset(unsigned(900 + p));
+            for (int i = 0; i < 400 && (b.list.empty() || !b.list[0].alive); i++) b.step(m, player, mov);
+            Bot& q = b.list[0];
+            for (int i = 0; saw && i < 64; i++) {
+                q.yaw = std::atan2(-q.j.pos.y, -q.j.pos.x);
+                b.step(m, player, mov);
+            }
+            b.shots.clear();
+            b.overlooks = true;
+            if (!saw) q.aware = q.seesPlayer = false, q.yaw = std::atan2(-q.j.pos.y, -q.j.pos.x) + (near ? 0.f : 3.1f);
+            int n = 0;
+            for (float t = 0; t < 12; t += kStep) {
+                b.step(m, player, mov);
+                if (!b.shots.empty()) first = std::min(first, t), last = std::max(last, t), late += t > 6;
+                n += int(b.shots.size());
+                b.shots.clear();
+            }
+            checked += n > 0;
+            all += float(n);
+            close += b.doubting();
+        }
+        b.overlooks = false;
+        verifies(saw ? "who saw it change shoots to make sure" : near ? "right beside it, only some wonder" : "who did not see it leaves it alone", float(checked) / float(games), saw ? .8f : near ? .2f : 0.f, saw ? 1.f : near ? .8f : 0.f);
+        if (!saw) continue;
+        verifies("  after staring (s)", first, .4f, 1.5f);
+        verifies("  a few shots", all / float(games), 2, 14);
+        verifies("  and gives up (s)", last, 1, 6);
+        verifies("  for good", float(late + close), 0, 0);
     }
     // Bots shooting at a player standing still at 10 m, without a wall.
     auto combat = [&](float head, float reaction) {

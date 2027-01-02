@@ -23,9 +23,26 @@ how a new version is found, downloaded and installed.
   `src/app/rhythm`. The editor (`rhythm_editor.cpp`) is a screen of `MenuKit` with a layout of its own. The place and the 3D orbs are formulas in `space_shader.h`; the flat orbs of the editor are in `rhythm_view.cpp`. A new kind of orb starts in `OrbType`; a new hit sound is a line in `hit_sounds.cpp`.
 - **Doors, glass and plates of a map:** `Map.Parts.cs` reads them, with their life, times, switch, sounds and particles; a new kind is a
   line in `PartOf`, and its particles one in `Weapon.Impacts.cs`. `MapParts` has the rules, `World::movePart` moves or removes their
-  triangles (only up and down: the grid of the collision is flat), `Scene::changePiece` what is drawn (place, turn, glow), and `MapPartsPlay`
+  triangles (up and down, or around a vertical hinge: a part that turns is in every cell of the circle it sweeps), `Scene::changePiece` what is drawn (place, turn, glow), and `MapPartsPlay`
   (`src/app/map_parts.h`) ties them. What glows red as it is hit and the lamp of the switch use the `Emissive Mult` the game writes; the words next to a switch hang in
-  the world (`MapPartsPlay::draw`, `GameHud::drawUse`).
+  the world (`MapPartsPlay::draw`). Every prompt to press a key is in `game_hud/prompts.cpp`. Whatever an ability throws opens the doors that
+  open by themselves through one place, `MapParts::passes`: a new ability only has to be in `Abilities::thrown`.
+  A part can have more than one switch, turn (the doors of Lotus), be closed by another part that breaks, and crush who is under it (Summit).
+- **What a part sounds like:** `MapPartsPlay::heardAt` is where the game attaches it, and `follow` keeps it there while it lasts. How far it is heard is the
+  attenuation of the sound or of the nearest node above it in Wwise (`Sounds.Distance`): a curve that is 1 all the way means that none was found.
+- **Ambience of a map:** `Map.Ambience.cs` writes `<Map>.amb` beside the map: the rooms, what sounds in a place, and the rounds of what only sounds in
+  some of them. `Ambience` plays it; `startRound` counts the rounds.
+- **Color written in a material:** when the compiled program of an opaque material multiplies its texture by a fixed color, `Paints.WrittenTint`
+  reads it (the mud of Split).
+- **Bots and the things of a map:** `MapUse` is what a bot does on its way with portals, ropes and doors: it waits for the ones that open
+  by themselves, uses the switch at hand or shoots what can break. `Ways` has the portals and the ropes as links (`WayAids`), and is found
+  with the doors open. `Awareness::noise` is what they hear of a door or a portal.
+- **Where the player starts:** the extractor writes the starts of the defenders first (`TeamRole` of the game), and `startFromMap` takes the first.
+- **Ropes and falls of a map:** `Map.Ropes.cs` reads the ascenders and ziplines (`BP_RopeAscender`), with their line, speeds and the box
+  where they can be held, and the places that sound like a fall (`Aud_KillPlaneFalling`). `Rope` is the line, `stepRope` in `movement.cpp`
+  the movement, and `app/ropes.cpp` has the key, the sounds and the rope that leaves the front of the eyes. A rope goes from the top down.
+- **Portals of a map:** `Map.Portals.cs` reads them (`Teleporter_C`): the box that takes who touches it, where one comes out, the times and the
+  names of the particles, which are in `Impacts.fx`. `Portals` has the rules and `app/portals.cpp` moves the player and what was thrown.
 - **Drill:** every drill is made in the editor and saved as a `DrillPlan` (a text file in `drills`, next to `data`: the side, the start,
   the time, how much of it is filled each round and every place). `Drill` is what the application knows of one, and there is a class for
   each side. `AttackDrill` draws the places of each round (the same share in every part of the map: `spread`), opens who hides and ends
@@ -37,6 +54,15 @@ how a new version is found, downloaded and installed.
 - **Horde:** `HordeDrill` is the only drill without a `DrillPlan`. `WaysIn` walks the floor of the map backwards from the player, so every enemy
   knows its next step, and which side it comes from (`gate`). A new way of coming is a value of `Approach`, its decisions in
   `HordeDrill::decide` and its name in `hordePage`. `HordeDrill::open` finds the place where it starts from the main menu.
+- **Deathmatch:** `src/game/deathmatch` has the rules (`Deathmatch`, a `Drill` whose bots also fight each other): the goal, the places to come back, the
+  ammo of a kill, the packs and what the announcer tells. Kills in a row only last
+  the seconds of `windowAfter`; then the bar, the banner and the skins start again from the first one. `senses.{h,cpp}` is what each bot sees and hears, by rank. `deathmatch_view` draws and plays the
+  packs from `Deathmatch.dm` (`Weapon.Deathmatch.cs`), which also has the places of every map (`Map.Deathmatch.cs`). `src/app/deathmatch_play.cpp` is the
+  player and the page of the menu, and `game_hud/free_for_all_hud.cpp` the top of the screen and the announcement.
+- **Text of the interface:** only in English, inside `tr()`. The other languages are in `src/game/ui/locales` ([Translating](TRANSLATING.md)).
+- **Landing on an edge:** `detach`, in `movement.cpp`, follows the code of the game: whoever falls onto the edge of a floor that is at most `MaxStepHeight`
+  (45) above the feet is taken up to it, standing or crouched (crouched, about 32). So a plain jump gets higher than its 115. Where two pieces of a wall
+  meet, nothing holds the body.
 - **Abilities:** `src/game/abilities/ability_kit.h` is what the application knows of the abilities of any agent, and `kitOf` gives
   the one of the agent in use (`jett.{h,cpp}`, with the numbers of the game; no video or sound). Before each step of the movement
   `push` puts its forces in the `Command`, and `step` runs after it. It says what happened by the names of its events, and
@@ -118,9 +144,10 @@ how a new version is found, downloaded and installed.
   `data/shaders`, and `readWhole` reads the big files. A test writes how long it took, `opening_ms`, in `measurement.txt`.
 - **Going to another mode:** `App::go`. `main.cpp` ends that `App` and starts another; `Program` has what both share (window, video, the
   drawings of the interface and the reading of all the skins).
-- **New map:** its `.map` in the data folder is enough for the main menu to show it, by the name and with the picture the game gives it
-  (`mapsIn`, in `main_menu.cpp`). Its name, its parts and its picture are a line of `tools/extractor/maps.txt`, which both programs are built
-  with (`findMap`, in `src/game/maps/map_list.h`, and `MapList`). `Setup` only reads Ascent, and `WriteSites` only has its bomb sites.
+- **New map:** a line of `tools/extractor/maps.txt`, which both programs are built with (`findMap`, in `src/game/maps/map_list.h`, and `MapList`): its
+  name, its parts and its picture. The main menu offers every one of them (`gameMaps`, in `src/app/map_reads.cpp`). Only Ascent is read by `Setup`; the
+  others when the player adds them, one at a time, by `MapReads`, which `Program` keeps from one place to another. A `.map` put in the data folder by
+  hand shows up too.
 - **Setting:** a field in `Settings`, a line in `fields()` and a row in its page, in `menu/settings_tabs.cpp`.
 
 ## Data
@@ -147,8 +174,8 @@ bullet stopped.
 What a skin adds where its bullets hit (the BlastX dart, the glowing hole of the RGX, the energy of the Phaseguard) is a table of
 `Impacts.fx`, by the color file of the skin: `SkinImpacts` writes it and `Impacts::addOfSkin` puts it over the common hole.
 
-The water one walks on is apart, in `Level::puddles` (`puddles.cpp`), and only the steps ask for it: nothing touches it in the game. It
-is only where the image of a puddle shows water; painted wet ground sounds like the ground it is.
+What a step sounds like is apart from what stops the body and the bullets, in `MapCpu::steps`: the detailed triangles of what stops a
+character, each with its material, which is what the game asks for. Drops, decals and ornaments that stop nobody are not in it.
 
 `Scene` draws only what the camera can see: `Occlusion` paints the big walls on a small depth image, with the camera of the same frame,
 and leaves out every piece that is behind them.
@@ -159,7 +186,11 @@ the map: it lights weapons and agents. The light is the game's and has no settin
 
 Everything looks like the low graphics of the game, with no setting for it. The extractor takes the Low version of each material
 (`Paints.ForLow`), leaves out of the map what the game hides on low detail (`DetailMode`: grass, papers, flowers, smoke) and keeps the
-particles of that level. `scene_shader.h` has the formula of the scenery on Low: color, baked light and contact shadow, without relief or
+particles of that level. The scenery is colored by the game's own programs: `Materials/SceneryPrograms.cs` rewrites the pixel program that each
+material has on Low as HLSL, with its numbers and textures, and `scene_program.h` gives it what Unreal would (place of the piece, baked
+light, air). A material whose program asks for something we do not have (coordinates computed by its vertex program, instances) is left to
+the formula below, and the extraction says why. Some numbers change while the game runs: the life of a switch of Summit paints it and its
+wires, so the map brings them for 41 steps of life (`OwnPrograms`) and `Scene::paintLife` picks the step. `scene_shader.h` has the formula of the scenery on Low: color, baked light and contact shadow, without relief or
 reflection. Textures are read with anisotropy, which the game sets apart from the Low graphics (`texture_filter.h`), and keep
 their full size: on Low the game only shrinks them when they do not fit in its memory limit. There is no bloom outside the rhythm mode. On the screen the light comes in a straight line and is cut at white (`tone` in
 `renderer_shader.h`), except in the rhythm mode.
@@ -173,7 +204,11 @@ When a skin is wrong, fix the general rule in the extractor instead of that skin
 
 `data_versions.txt` has the number of each file read from the game, and next to each file in `data/` a `.version` says the number it was read with;
 without one, it is 1. A file with a lower number stays in use while `Refresher` reads it again in the background, and is only replaced by a whole
-one; a skin nobody has equipped is read again when it is equipped. So every change in the extractor says what it affects, and GitHub refuses one
+one; a skin nobody has equipped is read again when it is equipped.
+The maps do not wait for that line, which stands still while skins are being read: `MapReads::renew` reads the old ones when the game opens,
+and the main menu only opens one of them after it is new (or if it could not be read).
+
+So every change in the extractor says what it affects, and GitHub refuses one
 that does not:
 
 ```powershell

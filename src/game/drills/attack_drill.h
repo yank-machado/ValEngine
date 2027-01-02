@@ -39,6 +39,7 @@ public:
     Command steer(Command c) const override;
     void confine(Player& p) override { eye_ = p.pos + Vec3{0, 0, p.eye}, mind_.step(p, kStep); }
     void heard(const Vec3& from) override { mind_.shot(from); }
+    void noise(const Vec3& at) override { mind_.noise(at); }
     int number() const override { return killed_; }
     std::vector<std::pair<const char*, std::string>> columns() const override;
     bool over() const override { return sinceEnd_ > shown(); }
@@ -87,6 +88,7 @@ private:
     void react(Actor& a, const Bot& b, float dt);
     bool goDefuse(size_t which, Actor& a, Bot& b, bool sees, float dt);  // true: it is out of its place
     bool takePost(Actor& a, const Bot& b);  // false: there is none left for it
+    bool stays(const Actor& a) const { return plan_.still && !plan_.spike && !a.as.opens; }  // at its mark, whatever it hears or sees
     bool hold(Actor& a, Bot& b);  // of who has a post; false: it is its turn to defuse
     bool somebodyGoes(const Actor& less) const;
     bool isNearest(const Actor& a, size_t which) const;  // to the spike, of those with a post

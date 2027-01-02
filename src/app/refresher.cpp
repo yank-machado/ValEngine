@@ -2,6 +2,7 @@
 #include "app/game_data.h"
 #include "engine/core/data_versions.h"
 #include "game/rhythm/beatmap.h"
+#include "game/ui/language.h"
 #include <algorithm>
 
 bool Refresher::waitsFor(const std::string& name) const { return std::find(waiting_.begin(), waiting_.end(), name) != waiting_.end(); }
@@ -69,7 +70,7 @@ void Refresher::step(const std::vector<std::string>& first, bool busy) {
         args.insert(args.end(), waiting_.begin(), waiting_.end());
         read_ = 0;
         if (reader_.init(args)) return;
-        failure_ = reader_.available() ? "the reader did not start" : "the reader was not found";
+        failure_ = reader_.available() ? tr("Could not start the reader. Is there space left on the disk?") : tr("The game file reader was not found.");
         failed_ += int(waiting_.size());
         tried_.insert(waiting_.begin(), waiting_.end());
         waiting_.clear();
@@ -80,8 +81,9 @@ std::string Refresher::news() const {
     if (waiting_.empty()) return {};
     const std::filesystem::path name(now_);
     const std::string folder = name.parent_path().string(), stem = name.stem().string();
-    const char* what = folder == "skins" ? "skins" : nullptr;
+    const char* what = folder == "skins" ? "Skins" : nullptr;
     for (size_t i = 0; i < size_t(GameData::Count); i++)
         if (const GameDataInfo& d = infoOf(GameData(i)); folder == d.file) what = d.name;
-    return (now_.empty() ? std::string("starting") : what ? what : stem) + ", " + std::to_string(waiting_.size()) + " left";
+    const std::string item = now_.empty() ? tr("starting") : what ? tr(what) : tr(stem);
+    return item + ", " + trCount("%d left", int(waiting_.size()));
 }
