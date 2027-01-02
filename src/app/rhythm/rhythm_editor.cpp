@@ -1,4 +1,5 @@
 #include "app/rhythm/rhythm_editor.h"
+#include "game/ui/language.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -46,10 +47,17 @@ void RhythmEditor::placeFirstOrbs(const AutoMap& found) {
     }
     for (const Orb& o : found.orbs) map_.add(o);
     commit();
-    char b[96];
-    if (found.orbs.empty()) std::snprintf(b, sizeof b, "No music was found to place the first orbs");
-    else std::snprintf(b, sizeof b, "%d orbs placed from the music, %.4g BPM. Undo removes them", int(found.orbs.size()), map_.bpm);
-    placed_ = b;
+    if (found.orbs.empty()) placed_ = tr("No music was found to place the first orbs");
+    else {
+        const char* format = tr("%d orbs placed from the music, %.4g BPM. Undo removes them");
+        const int count = int(found.orbs.size());
+        const int bytes = std::snprintf(nullptr, 0, format, count, map_.bpm);
+        placed_.clear();
+        if (bytes > 0) {
+            placed_.resize(size_t(bytes));
+            std::snprintf(placed_.data(), placed_.size() + 1, format, count, map_.bpm);
+        }
+    }
     placedAt_ = undo_.size();
 }
 
@@ -217,22 +225,22 @@ RhythmEditor::Exit RhythmEditor::draw(MenuKit& kit, Settings& settings, ID3D11Sh
 
 RhythmEditor::Exit RhythmEditor::toolbar(MenuKit& kit) {
     Exit exit = Exit::None;
-    if (kit.back("SONGS")) exit = Exit::Menu;
+    if (kit.back(tr("SONGS"))) exit = Exit::Menu;
     constexpr float kY = 42, kTall = 48, kGap = 8;
     float x = kit.width() - kSide - 200;
-    if (kit.button("PLAY THE SONG", {x, kY}, {200, kTall}, MenuKit::Look::Main)) exit = Exit::Play;
+    if (kit.button(tr("PLAY THE SONG"), {x, kY}, {200, kTall}, MenuKit::Look::Main)) exit = Exit::Play;
     x -= 180 + kGap;
-    if (kit.button("PLAY FROM HERE", {x, kY}, {180, kTall})) exit = Exit::PlayFromHere;
+    if (kit.button(tr("PLAY FROM HERE"), {x, kY}, {180, kTall})) exit = Exit::PlayFromHere;
     x -= 90 + 3 * kGap;
-    if (kit.button("REDO", {x, kY}, {90, kTall}, MenuKit::Look::Plain, !redo_.empty())) undo(redo_, undo_);
+    if (kit.button(tr("REDO"), {x, kY}, {90, kTall}, MenuKit::Look::Plain, !redo_.empty())) undo(redo_, undo_);
     kit.tip("Ctrl + Y");
     x -= 90 + kGap;
-    if (kit.button("UNDO", {x, kY}, {90, kTall}, MenuKit::Look::Plain, !undo_.empty())) undo(undo_, redo_);
+    if (kit.button(tr("UNDO"), {x, kY}, {90, kTall}, MenuKit::Look::Plain, !undo_.empty())) undo(undo_, redo_);
     kit.tip("Ctrl + Z");
 
     const bool wrong = saveFailed_ || !video_.error().empty();
-    const std::string news = saveFailed_ ? "The file could not be saved" : wrong ? video_.error() : listening_.valid() ? kListening
-        : !placed_.empty() && placedAt_ == undo_.size() ? placed_ : "Saved automatically";
+    const std::string news = saveFailed_ ? tr("The file could not be saved") : wrong ? video_.error() : listening_.valid() ? tr(kListening)
+        : !placed_.empty() && placedAt_ == undo_.size() ? placed_ : tr("Saved automatically");
     constexpr float kTextX = 190;
     const float room = x - kTextX - 24;
     kit.art.text(HudArt::Title, 22, {kTextX, 38}, kit.shortened(HudArt::Title, 22, map_.title, room), MenuKit::cream());
@@ -296,9 +304,9 @@ void RhythmEditor::preview(MenuKit& kit, ImVec2 at, ImVec2 room, ID3D11ShaderRes
         kit.middle(HudArt::Medium, 13, {p.x / unit_, p.y / unit_}, text, HudColor{});
     };
     if (!video_.isReady())
-        says(.5f, video_.error().empty() ? "Loading the video..." : video_.error());
+        says(.5f, video_.error().empty() ? tr("Loading the video...") : video_.error());
     else if (map_.orbs.empty())
-        says(.93f, listening_.valid() ? kListening : "Click to place an orb at this moment. With the video playing, click along with the music.");
+        says(.93f, listening_.valid() ? tr(kListening) : tr("Click to place an orb at this moment. With the video playing, click along with the music."));
     dl->PopClipRect();
 }
 
@@ -306,12 +314,12 @@ void RhythmEditor::transport(MenuKit& kit, Settings& settings, float y) {
     constexpr float kTall = 40, kGap = 6, kApart = 20;
     float x = kSide;
     const auto place = [&](float wide, float after) { return ImVec2{std::exchange(x, x + wide + after), y}; };
-    if (kit.button(playing_ ? "PAUSE##play" : "PLAY##play", place(110, kGap), {110, kTall}, MenuKit::Look::Green)) togglePlay();
-    kit.tip("Space");
+    if (kit.button(playing_ ? tr("PAUSE##play") : tr("PLAY##play"), place(110, kGap), {110, kTall}, MenuKit::Look::Green)) togglePlay();
+    kit.tip(tr("Space Bar"));
     if (kit.button("-1", place(48, kGap), {48, kTall})) goTo(time_ - kFrame);
-    kit.tip("One frame back. Comma does the same, and the arrows move by the beat grid");
+    kit.tip(tr("One frame back. Comma does the same, and the arrows move by the beat grid"));
     if (kit.button("+1", place(48, kApart), {48, kTall})) goTo(time_ + kFrame);
-    kit.tip("One frame ahead. Period does the same, and the arrows move by the beat grid");
+    kit.tip(tr("One frame ahead. Period does the same, and the arrows move by the beat grid"));
     kit.art.text(HudArt::Medium, 12, {x, y + 11}, clockText(time_), MenuKit::cream());
     kit.art.text(HudArt::Medium, 12, {x + 84, y + 11}, "/ " + clockText(video_.duration()), MenuKit::cream(.5f));
     x += 190;
@@ -320,8 +328,8 @@ void RhythmEditor::transport(MenuKit& kit, Settings& settings, float y) {
             rate_ = r;
             video_.setRate(r);
         }
-    if (kit.lit("SNAP TO THE BEAT", place(170, 4), {170, kTall}, snap_)) settings.editorSnap = settings.editorSnap > 0 ? 0.f : 1.f;
-    kit.tip("On: orbs stick to the lines of the grid. Off: they go exactly where you put them. Hold Shift for the opposite");
+    if (kit.lit(tr("SNAP TO THE BEAT"), place(170, 4), {170, kTall}, snap_)) settings.editorSnap = settings.editorSnap > 0 ? 0.f : 1.f;
+    kit.tip(tr("On: orbs stick to the lines of the grid. Off: they go exactly where you put them. Hold Shift for the opposite"));
     static constexpr int kDivisions[] = {1, 2, 3, 4, 6, 8};
     std::vector<std::string> names;
     int now = -1;
@@ -330,14 +338,14 @@ void RhythmEditor::transport(MenuKit& kit, Settings& settings, float y) {
         names.push_back("1/" + std::to_string(d));
     }
     if (kit.choice("division", place(90, kApart), {90, kTall}, now, names)) map_.division = kDivisions[now];
-    if (kit.lit("VIDEO", place(90, kApart), {90, kTall}, settings.editorVideo > 0)) {
+    if (kit.lit(tr("VIDEO"), place(90, kApart), {90, kTall}, settings.editorVideo > 0)) {
         settings.editorVideo = settings.editorVideo > 0 ? 0.f : 1.f;
         goTo(time_);  // brings the image of this instant
     }
-    kit.tip("Off: shows the place where the song is played, seen from the front");
+    kit.tip(tr("Off: shows the place where the song is played, seen from the front"));
     // the volume takes what is left
     constexpr float kBox = 76;
-    const std::string name = "MUSIC";
+    const std::string name = tr("MUSIC");
     kit.art.text(HudArt::Medium, 10.5f, {x, y + 12}, name, MenuKit::cream(.7f));
     x += kit.art.measure(HudArt::Medium, 10.5f, name).x + 22;
     float percent = std::round(settings.musicVolume * 100);
@@ -395,7 +403,7 @@ void RhythmEditor::timeline(MenuKit& kit, ImVec2 at, ImVec2 room) {
     const bool onTabs = hovered && !under && io.MousePos.y < pos.y + tab && video_.duration() > 0;
     const bool onCutStart = onTabs && io.MousePos.x >= toX(map_.start) - 2 * unit_ && io.MousePos.x < toX(map_.start) + tab;
     const bool onCutEnd = onTabs && !onCutStart && io.MousePos.x > toX(this->end()) - tab && io.MousePos.x <= toX(this->end()) + 2 * unit_;
-    if (onCutStart || onCutEnd) kit.tip(onCutStart ? "The song starts here" : "The song ends here");
+    if (onCutStart || onCutEnd) kit.tip(onCutStart ? tr("The song starts here") : tr("The song ends here"));
     if (onEnd || drag_ == Drag::End || onCutStart || onCutEnd || drag_ == Drag::CutStart || drag_ == Drag::CutEnd)
         ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
     if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Right) && under) removeOrb(under);
@@ -438,7 +446,7 @@ void RhythmEditor::timeline(MenuKit& kit, ImVec2 at, ImVec2 room) {
                 dl->AddRectFilled({pos.x + x, waveY - p * waveH}, {pos.x + x + 1, waveY + p * waveH}, IM_COL32(98, 122, 140, 255));
         }
     else if (reading_.valid())
-        kit.art.text(HudArt::Regular, 11, {at.x + 12, at.y + 8}, "Reading the sound...", MenuKit::cream(.6f));
+        kit.art.text(HudArt::Regular, 11, {at.x + 12, at.y + 8}, tr("Reading the sound..."), MenuKit::cream(.6f));
     // grid: strong on the beat, weak on its parts while there is room
     const double part = 60. / map_.bpm / map_.division;
     const int skip = part * pixelsPerSecond_ >= 7 * unit_ ? 1 : map_.division;
@@ -476,8 +484,8 @@ void RhythmEditor::timeline(MenuKit& kit, ImVec2 at, ImVec2 room) {
 void RhythmEditor::panel(MenuKit& kit, ImVec2 at, ImVec2 size) {
     constexpr float kTab = 44;
     const float half = (size.x - 6) / 2;
-    if (kit.lit("ORBS", at, {half, kTab}, !showsSong_)) showsSong_ = false;
-    if (kit.lit("SONG", {at.x + half + 6, at.y}, {half, kTab}, showsSong_)) showsSong_ = true;
+    if (kit.lit(tr("ORBS"), at, {half, kTab}, !showsSong_)) showsSong_ = false;
+    if (kit.lit(tr("SONG"), {at.x + half + 6, at.y}, {half, kTab}, showsSong_)) showsSong_ = true;
     at.y += kTab + 14;
     size.y -= kTab + 14;
     if (showsSong_) return songRows(kit, at, size);
@@ -490,18 +498,18 @@ float RhythmEditor::orbRows(MenuKit& kit, ImVec2 at, ImVec2 size) {
     const float tall = !o ? 180.f : o->type == OrbType::Hold ? 382.f : 334.f;
     kit.beginPanel("orb", at, {size.x, tall});
     float hold = float(tool_ == OrbType::Hold);
-    if (kit.pair("New Orbs", hold, "Tap", "Hold", "What a click places. The keys 1 and 2 choose it too")) tool_ = hold > 0 ? OrbType::Hold : OrbType::Tap;
-    kit.section("SELECTED ORB");
-    if (!o) kit.note("Click an orb to change it. Right click removes it. Ctrl + D copies it to the current moment.");
+    if (kit.pair(tr("New Orbs"), hold, tr("Tap"), tr("Hold"), tr("What a click places. The keys 1 and 2 choose it too"))) tool_ = hold > 0 ? OrbType::Hold : OrbType::Tap;
+    kit.section(tr("SELECTED ORB"));
+    if (!o) kit.note(tr("Click an orb to change it. Right click removes it. Ctrl + D copies it to the current moment."));
     else {
-        if (float type = float(o->type == OrbType::Hold); kit.pair("Type", type, "Tap", "Hold")) o->type = type > 0 ? OrbType::Hold : OrbType::Tap;
-        if (float t = float(o->time); kit.stepper("Time", t, 0, float(std::max(1., video_.duration())), .01f, 3, nullptr, " s")) o->time = t;
+        if (float type = float(o->type == OrbType::Hold); kit.pair(tr("Type"), type, tr("Tap"), tr("Hold"))) o->type = type > 0 ? OrbType::Hold : OrbType::Tap;
+        if (float t = float(o->time); kit.stepper(tr("Time"), t, 0, float(std::max(1., video_.duration())), .01f, 3, nullptr, " s")) o->time = t;
         float x = o->x * 100, y = o->y * 100;
-        if (kit.slider("Across", x, 0, 100, 1, nullptr, nullptr, "%")) o->x = x / 100;
-        if (kit.slider("Down", y, 0, 100, 1, nullptr, nullptr, "%")) o->y = y / 100;
-        if (o->type == OrbType::Hold && kit.stepper("Lasts", o->hold, 100, 60000, 10, 0, nullptr, " ms")) newHold_ = o->hold;
+        if (kit.slider(tr("Across"), x, 0, 100, 1, nullptr, nullptr, "%")) o->x = x / 100;
+        if (kit.slider(tr("Down"), y, 0, 100, 1, nullptr, nullptr, "%")) o->y = y / 100;
+        if (o->type == OrbType::Hold && kit.stepper(tr("Lasts"), o->hold, 100, 60000, 10, 0, nullptr, " ms")) newHold_ = o->hold;
         const double time = o->time;
-        const int pressed = kit.buttons({"GO TO IT", "BRING IT HERE", "REMOVE"}, {nullptr, "To the current moment", "Delete, or a right click on it"});
+        const int pressed = kit.buttons({tr("GO TO IT"), tr("BRING IT HERE"), tr("REMOVE")}, {nullptr, tr("To the current moment"), tr("Delete, or a right click on it")});
         if (pressed == 0) goTo(time);
         if (pressed == 1) o->time = snapped(time_);
         map_.sort();
@@ -513,7 +521,7 @@ float RhythmEditor::orbRows(MenuKit& kit, ImVec2 at, ImVec2 size) {
 
 void RhythmEditor::orbList(MenuKit& kit, ImVec2 at, ImVec2 size) {
     constexpr float kHead = 38, kRow = 30;
-    kit.art.text(HudArt::Title, 18, {at.x, at.y}, "ORDER", MenuKit::cream());
+    kit.art.text(HudArt::Title, 18, {at.x, at.y}, tr("ORDER"), MenuKit::cream());
     const std::string many = std::to_string(map_.orbs.size());
     kit.art.text(HudArt::Medium, 11, {at.x + size.x - kit.art.measure(HudArt::Medium, 11, many).x, at.y + 8}, many, MenuKit::cream(.6f));
     at.y += kHead;
@@ -534,7 +542,7 @@ void RhythmEditor::orbList(MenuKit& kit, ImVec2 at, ImVec2 size) {
         if (chosen) kit.art.rect({at.x, y}, {3, kRow - 2}, MenuKit::green());
         const auto write = [&](float x, const std::string& text, float alpha) { kit.art.text(HudArt::Regular, 10.5f, {at.x + x, y + 6}, text, MenuKit::cream(alpha)); };
         write(14, std::to_string(i + 1), .5f);
-        write(74, holds ? "Hold" : "Tap", 1);
+        write(74, holds ? tr("Hold") : tr("Tap"), 1);
         write(164, clockText(o.time), 1);
         if (holds) write(310, std::to_string(int(std::lround(o.hold))) + " ms", .7f);
     }
@@ -544,7 +552,7 @@ void RhythmEditor::orbList(MenuKit& kit, ImVec2 at, ImVec2 size) {
 // With the video beside it, the folder of the song can be moved or given to someone else.
 void RhythmEditor::videoCopy(MenuKit& kit) {
     if (copying_.valid()) {
-        kit.note("Copying the video...");
+        kit.note(tr("Copying the video..."));
         if (copying_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
         const auto fresh = copying_.get();
         copyFailed_ = fresh.empty();
@@ -552,7 +560,7 @@ void RhythmEditor::videoCopy(MenuKit& kit) {
         return;
     }
     if (map_.video.parent_path() == file_.parent_path()) return;
-    if (kit.buttons({"COPY THE VIDEO TO THE SONG FOLDER"}, {"To move the folder or give it to someone, with everything it needs"}) == 0)
+    if (kit.buttons({tr("COPY THE VIDEO TO THE SONG FOLDER")}, {tr("To move the folder or give it to someone, with everything it needs")}) == 0)
         copying_ = std::async(std::launch::async, [from = map_.video, home = file_.parent_path()] {
             std::error_code e;
             std::filesystem::path to = home / from.filename();
@@ -560,35 +568,35 @@ void RhythmEditor::videoCopy(MenuKit& kit) {
                 to = home / (from.stem().wstring() + L" " + std::to_wstring(n) + from.extension().wstring());
             return std::filesystem::copy_file(from, to, e) ? to : std::filesystem::path{};
         });
-    if (copyFailed_) kit.note("The video could not be copied.");
+    if (copyFailed_) kit.note(tr("The video could not be copied."));
 }
 
 void RhythmEditor::songRows(MenuKit& kit, ImVec2 at, ImVec2 size) {
     kit.beginPanel("song", at, size);
     char title[128]{};
-    std::snprintf(title, sizeof title, "%s", map_.title.c_str());
-    if (kit.text("Title", title, sizeof title)) map_.title = title;
-    if (kit.buttons({"CHANGE THE VIDEO"}, {}, copying_.valid()) == 0) picker_.open(window_);
+    copyLabel(title, map_.title);
+    if (kit.text(tr("Title"), title, sizeof title)) map_.title = title;
+    if (kit.buttons({tr("CHANGE THE VIDEO")}, {}, copying_.valid()) == 0) picker_.open(window_);
     kit.note(kit.shortened(HudArt::Regular, 10.5f, textOf(map_.video.filename()), size.x - 10));
     videoCopy(kit);
-    kit.slider("Preparation", map_.approach, 300, 2000, 0, "From the orb appearing to its timing", nullptr, " ms");
+    kit.slider(tr("Preparation"), map_.approach, 300, 2000, 0, tr("From the orb appearing to its timing"), nullptr, " ms");
     float across = map_.size * 100;
-    if (kit.slider("Orb Size", across, 3, 20, 1, "Radius, compared to the height of the video", nullptr, "%")) map_.size = across / 100;
-    kit.slider("Perfect Window", map_.perfect, 20, 200, 0, "A hit farther from the timing than this, before or after, is an Ok", nullptr, " ms");
-    kit.slider("Waits After", map_.late, 50, 800, 0, "How long the orb stays after its timing before it is a miss", nullptr, " ms");
-    kit.section("BEAT GRID");
+    if (kit.slider(tr("Orb Size"), across, 3, 20, 1, tr("Radius, compared to the height of the video"), nullptr, "%")) map_.size = across / 100;
+    kit.slider(tr("Perfect Window"), map_.perfect, 20, 200, 0, tr("A hit farther from the timing than this, before or after, is an Ok"), nullptr, " ms");
+    kit.slider(tr("Waits After"), map_.late, 50, 800, 0, tr("How long the orb stays after its timing before it is a miss"), nullptr, " ms");
+    kit.section(tr("BEAT GRID"));
     kit.stepper("BPM", map_.bpm, 20, 400, 1, 2);
-    kit.stepper("First Beat", map_.firstBeat, 0, 60, .005f, 3, "With the video playing, press B at least five times along with the music: it finds the BPM and the first beat", " s");
-    if (kit.buttons({"THE FIRST BEAT IS HERE"}) == 0) map_.firstBeat = float(time_);
+    kit.stepper(tr("First Beat"), map_.firstBeat, 0, 60, .005f, 3, tr("With the video playing, press B at least five times along with the music: it finds the BPM and the first beat"), " s");
+    if (kit.buttons({tr("THE FIRST BEAT IS HERE")}) == 0) map_.firstBeat = float(time_);
     // the file of the video stays as it is
-    kit.section("CUT THE SONG");
-    const int cut = kit.buttons({"START HERE", "END HERE", "WHOLE SONG"}, {"Key I. The beatmap starts at this moment of the video. The video file does not change",
-        "Key O. The beatmap ends at this moment of the video. The video file does not change", nullptr}, map_.start <= 0 && map_.end <= 0 ? 4 : 0);
+    kit.section(tr("CUT THE SONG"));
+    const int cut = kit.buttons({tr("START HERE"), tr("END HERE"), tr("WHOLE SONG")}, {tr("Key I. The beatmap starts at this moment of the video. The video file does not change"),
+        tr("Key O. The beatmap ends at this moment of the video. The video file does not change"), nullptr}, map_.start <= 0 && map_.end <= 0 ? 4 : 0);
     if (cut == 0) map_.startAt(time_);
     if (cut == 1) map_.endAt(time_);
     if (cut == 2) map_.start = map_.end = 0;
-    std::string part = "From " + clockText(map_.start) + " to " + clockText(end()) + ".";
-    if (const size_t outside = map_.orbs.size() - map_.played().orbs.size()) part += " " + std::to_string(outside) + (outside == 1 ? " orb is" : " orbs are") + " outside: kept, but not played.";
+    std::string part = tr("From ") + clockText(map_.start) + tr(" to ") + clockText(end()) + ".";
+    if (const size_t outside = map_.orbs.size() - map_.played().orbs.size()) part += " " + std::to_string(outside) + (outside == 1 ? tr(" orb is") : tr(" orbs are")) + tr(" outside: kept, but not played.");
     kit.note(part);
     kit.endList();
 }

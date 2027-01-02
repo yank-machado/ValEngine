@@ -25,10 +25,11 @@ private:
     bool aims(const DrillSpot& spot, const Watched& watch, const Vec3& pos) const;  // already at what it was told to
     float nearest_ = 1e9f, since_ = 0, rest_ = 0;  // seconds without getting any closer, and until another jump
     bool jumped_ = false;
+    std::optional<Vec3> seen_;  // where it was in the last step
 };
 
 // The point of the path nobody gets to on foot; empty when all of it can be walked. It walks the path: not for every frame.
-std::optional<size_t> blockedAt(const DrillSpot& spot, const World& world);
+std::optional<size_t> blockedAt(const DrillSpot& spot, const World& world, const MapCpu* map = nullptr);  // map: for its portals and ropes
 
 // A bot that left its place, for the spike or for the player.
 class SpikeRun {

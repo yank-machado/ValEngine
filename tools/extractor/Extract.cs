@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using CUE4Parse.FileProvider;
 
 // Extracts all weapons and skins at once, and keeps the original files of knives and buddies. Local data only: none of this goes
@@ -20,6 +21,21 @@ static class Extract {
         p.Files.Values.Where(f => f.Path.Contains(where, StringComparison.OrdinalIgnoreCase));
     static string Destination(string cache, string folder, string where, string path) => Path.Combine(cache, folder,
         path[(path.IndexOf(where, StringComparison.OrdinalIgnoreCase) + where.Length)..]);
+
+    [StructLayout(LayoutKind.Sequential)] struct Memory {
+        public uint Size, Load;
+        public ulong Total, Free, TotalPage, FreePage, TotalVirtual, FreeVirtual, FreeExtended;
+    }
+    [DllImport("kernel32.dll")] static extern bool GlobalMemoryStatusEx(ref Memory m);
+
+    // Half of the cores, up to 8: leaves machine to play while extracting. Each worker opens the game's files by itself, so more
+    // than 5 also need 2 GB of free memory each.
+    static int Workers() {
+        var n = Math.Clamp(Environment.ProcessorCount / 2, 1, 8);
+        var m = new Memory { Size = (uint)Marshal.SizeOf<Memory>() };
+        var fit = GlobalMemoryStatusEx(ref m) ? (int)(m.Free >> 31) : 0;
+        return Math.Min(n, Math.Max(fit, 5));
+    }
 
     public static int Everything(DefaultFileProvider p, string cache, string? filter) {
         cache = Path.GetFullPath(cache);
@@ -65,8 +81,7 @@ static class Extract {
         var start = doneCount;
         var gate = new object();
         Console.WriteLine($"PROGRESS {doneCount} {total} 0 -1");
-        // Half of the cores, up to 5: leaves machine to play while extracting.
-        var n = Math.Clamp(Environment.ProcessorCount / 2, 1, 5);
+        var n = Workers();
         var children = new List<Process>();
         for (var i = 0; i < n && tasks.Count > 0; i++) {
             var s = new ProcessStartInfo(Environment.ProcessPath!) { RedirectStandardOutput = true, UseShellExecute = false,

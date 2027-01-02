@@ -1,14 +1,17 @@
 #pragma once
 #include "game/ui/crosshair.h"
+#include "game/ui/language.h"
 #include "game/player/movement.h"
 #include "game/settings/keys.h"
 #include "game/training/key_tap.h"
+#include <filesystem>
 #include <string>
 
 inline constexpr size_t kMaxCrosshairs = 15;
 
 struct Settings {
     static constexpr MovementSettings mov{};  // game values, not editable
+    Language language = Language::English;
     // same as in the game: see degreesPerCount. adsSens and scopeSens multiply the sensitivity while aiming
     float sens = 0.4f, adsSens = 1, scopeSens = 1;
     Keys keys;
@@ -20,6 +23,7 @@ struct Settings {
     float resolutionWidth = 0, resolutionHeight = 0;  // stretched to the window; 0: the one of the monitor
     float trueStretch = 0;  // the world is stretched too, and not only the interface
     float renderScale = 100;  // of the world, in %
+    float vsync = 0;  // 1: lock presentation to monitor refresh rate (eliminates tearing)
     float showHud = 1;  // off: only the crosshair and the kill banner stay
     float showChat = 1;  // off: no message comes up; its key still opens the chat, also without the HUD
     float showInfo = 1, volume = 0.5f;
@@ -34,12 +38,13 @@ struct Settings {
     float loopKills = 0;  // 1: the kills of the round go from 1 to 5, the ace, and start again
     float endlessAbilities = 0;  // 1: using an ability does not spend it
     float leftHanded = 0;  // the hand that holds the weapons: 0 the right one, 1 the left one
-    float autoEquip = 1;  // which weapon comes back after the spike or an ability: 0 the most recent one, 1 the strongest
+    float autoEquip = 0;  // which weapon comes back after the spike or an ability: 0 the most recent one (as the game comes, on PC), 1 the strongest
     float botsArmor = 1, botsShoot = 1, botsHitboxes = 0;
     float narration = 1;  // the announcer and the agents speak
     float killBanner = 1, skull = 1;
     float botsGun = 13;  // see BotGun; -1: each one with any of them
     float botsRank = 3;  // see kRanks
+    float deathmatchGoal = 40;  // kills that win it
     float drillAmmo = 1;  // in drills: 0 the magazine never empties, 1 only the reserve, 2 as in a match
     float pixelOpenings = 0, pixelMarks = 1;  // over the map: where angles open, and what the player marked
     float recordLog = 1, shotReport = 0;  // the detailed log of the training (docs/TRAINING_LOG.md); the last shots explained on the screen
@@ -56,5 +61,5 @@ struct Settings {
     bool botsNear = false;
 };
 
-bool loadSettings(Settings& a, const std::string& file);
-bool saveSettings(const Settings& a, const std::string& file);
+bool loadSettings(Settings& a, const std::filesystem::path& file);
+bool saveSettings(const Settings& a, const std::filesystem::path& file);

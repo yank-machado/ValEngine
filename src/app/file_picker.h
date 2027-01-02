@@ -11,3 +11,5 @@ public:
 private:
     std::future<std::filesystem::path> choice_;
 };
+
+bool recycle(const std::filesystem::path& file);  // a file or a folder, to the Recycle Bin, never for good without Windows asking

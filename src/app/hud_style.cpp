@@ -1,9 +1,34 @@
 #include "app/hud_style.h"
 #include <algorithm>
 #include <filesystem>
+#include <fstream>
+#include <windows.h>
 
 namespace {
-    ImFont* numbers = nullptr;
+    ImFont *numbers = nullptr, *code = nullptr;
+
+    // Chinese faces share the font bytes. Load them only on the first opt-in.
+    std::vector<char> readFont(std::initializer_list<const char*> names) {
+        wchar_t windows[MAX_PATH];
+        const UINT n = GetWindowsDirectoryW(windows, MAX_PATH);
+        if (!n || n >= MAX_PATH) return {};
+        for (const char* file : names) {
+            std::ifstream in(std::filesystem::path(windows) / "Fonts" / file, std::ios::binary | std::ios::ate);
+            if (!in || in.tellg() <= 0) continue;
+            std::vector<char> bytes(static_cast<size_t>(in.tellg()));
+            if (in.seekg(0).read(bytes.data(), std::streamsize(bytes.size()))) return bytes;
+        }
+        return {};
+    }
+
+    std::vector<char>& chineseFont(bool bold = false) {
+        if (bold) {
+            static auto heavy = readFont({"msyhbd.ttc"});
+            if (!heavy.empty()) return heavy;
+        }
+        static auto regular = readFont({"msyh.ttc", "simsun.ttc", "simhei.ttf"});
+        return regular;
+    }
 
     ImFont* fontOf(hud::Font f) { return f == hud::Font::Number && numbers ? numbers : ImGui::GetFont(); }
     ImVec2 measure(ImFont* font, float size, const char* text) { return font->CalcTextSizeA(size, 1e5f, 0, text); }
@@ -15,6 +40,31 @@ namespace {
     }
 }
 
+bool hud::canDisplay(Language language) {
+    return language != Language::Chinese || !chineseFont().empty();
+}
+
+std::vector<std::string> hud::languageNames() {
+    std::vector<std::string> names;
+    for (int i = 0; i < int(Language::Count); i++) names.push_back(localeInfo(Language(i)).name);
+    // The others can offer Chinese without loading a Chinese font.
+    if (!inChinese()) names[size_t(Language::Chinese)] = "Simplified Chinese";
+    return names;
+}
+
+void hud::mergeChinese(float size, bool bold, ImFont* input) {
+    if (!inChinese() && !input) return;
+    auto& data = chineseFont(bold);
+    if (data.empty()) return;
+    ImFontConfig merge;
+    merge.MergeMode = true;
+    merge.DstFont = input;
+    merge.FontDataOwnedByAtlas = false;
+    merge.ExtraSizeScale = 1.14f;
+    merge.OversampleH = merge.OversampleV = 2;
+    ImGui::GetIO().Fonts->AddFontFromMemoryTTF(data.data(), int(data.size()), size, &merge);
+}
+
 void hud::mergeSymbols(float size) {
     ImFontConfig merge;
     merge.MergeMode = true;
@@ -22,10 +72,26 @@ void hud::mergeSymbols(float size) {
         if (std::filesystem::exists(file)) ImGui::GetIO().Fonts->AddFontFromFileTTF(file, size, &merge);
 }
 
-void hud::loadFonts() {
-    if (const char* heavy = "C:\\Windows\\Fonts\\impact.ttf"; std::filesystem::exists(heavy))
-        numbers = ImGui::GetIO().Fonts->AddFontFromFileTTF(heavy, 32);
+float hud::paragraph(ImDrawList* list, ImFont* font, float size, ImVec2 at, float wrap, const std::string& text, ImU32 color) {
+    list->AddText(font, size, at, color, text.c_str(), nullptr, wrap);
+    return font->CalcTextSizeA(size, 1e5f, wrap, text.c_str()).y;
 }
+
+void hud::loadFonts() {
+    auto* atlas = ImGui::GetIO().Fonts;
+    atlas->AddFontFromFileTTF("C:\\Windows\\Fonts\\segoeui.ttf", 16);
+    mergeChinese(16);
+    mergeSymbols(16);
+    numbers = nullptr;
+    if (const char* heavy = "C:\\Windows\\Fonts\\impact.ttf"; std::filesystem::exists(heavy)) {
+        numbers = ImGui::GetIO().Fonts->AddFontFromFileTTF(heavy, 32);
+        mergeChinese(32, true);
+    }
+    const char* even = "C:\\Windows\\Fonts\\consola.ttf";
+    code = std::filesystem::exists(even) ? ImGui::GetIO().Fonts->AddFontFromFileTTF(even, 20) : nullptr;
+}
+
+ImFont* hud::codeFont() { return code ? code : ImGui::GetFont(); }
 
 void hud::draw(Font f, ImVec2 c, float size, ImU32 color, const char* text, ImDrawList* list) {
     ImFont* font = fontOf(f);

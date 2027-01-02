@@ -1,6 +1,7 @@
 // The chat of the game: InGameChatScreen, SharedThreadedChatWidgetV3 and ChatMessageV2, with the colors of ChatMessageStyles. Closed, it
 // shows what just came, which fades; open, everything there is and, below, the bar where one types in the game.
 #include "app/game_hud/game_hud.h"
+#include "game/ui/language.h"
 #include <algorithm>
 #include <cmath>
 #include <vector>
@@ -115,7 +116,7 @@ void GameHud::drawChat(const ChatLog& chat, bool open, bool popups, const std::s
             break;
         }
         count++;
-        const std::string channel = std::string("(") + ChatLog::name(l->channel) + ") ";
+        const std::string channel = std::string("(") + tr(ChatLog::name(l->channel)) + ") ";
         const float taken = bold.wide(channel);
         const auto rows = rowsOf(plain, l->text, taken);
         const float height = kAbove + row * float(rows.size()) + kUnder;
@@ -131,7 +132,7 @@ void GameHud::drawChat(const ChatLog& chat, bool open, bool popups, const std::s
     if (whole && chatScroll_ > 0) chatScroll_ = std::max(0.f, chatScroll_ - std::max(0.f, y - top));
     const float bar = bottom - kBar;
     art.rect({kLeft, bar}, {kWidth, kBar}, kBarBack);
-    const std::string name = ChatLog::name(ChatLog::Channel::System);
+    const std::string name = tr(ChatLog::name(ChatLog::Channel::System));
     const ImVec2 size = art.measure(HudArt::Regular, 12, name);
     art.text(HudArt::Regular, 12, {kLeft + kBefore, bar + (kBar - size.y) / 2}, name, colorOf(ChatLog::Channel::System));
     art.text(HudArt::Regular, 12, {kLeft + kBefore + 10 + size.x, bar + (kBar - size.y) / 2}, hint, kHint);

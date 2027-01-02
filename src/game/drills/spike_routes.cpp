@@ -34,8 +34,9 @@ int SpikeRoutes::nearest(const Vec3& feet) const {
 
 bool SpikeRoutes::stands(const Vec3& feet) const { return world_->deeper(feet + Vec3{0, 0, 46}, 42, 150).background <= 1; }
 
-void SpikeRoutes::find(const World& world, const Vec3& spike, const std::vector<Vec3>& wanted) {
+void SpikeRoutes::find(const World& world, const Vec3& spike, const std::vector<Vec3>& wanted, const Ways* ways) {
     world_ = &world;
+    ways_ = ways && ways->linked() ? ways : nullptr;
     spike_ = spike;
     walk(wanted);
     findPosts();
@@ -180,7 +181,7 @@ void SpikeRoutes::findPosts() {
 std::vector<Vec3> SpikeRoutes::to(const Vec3& feet, const Vec3& place) const {
     if (!world_) return {};
     const std::vector<int> there = chain(nearest(feet)), back = chain(nearest(place));
-    if (there.empty() || back.empty()) return {};
+    if (there.empty() || back.empty()) return shorter(feet, place, -1);
     size_t same = 0;
     while (same < std::min(there.size(), back.size()) && there[there.size() - 1 - same] == back[back.size() - 1 - same]) same++;
     if (!same) return {};
@@ -191,12 +192,39 @@ std::vector<Vec3> SpikeRoutes::to(const Vec3& feet, const Vec3& place) const {
         if (next.z > all.back().z + kClimbs) return {};  // down there one only falls
         all.push_back(next);
     }
+    if (ways_) {
+        float byFoot = flat(feet, all[0]);
+        for (size_t i = 1; i < all.size(); i++) byFoot += flat(all[i - 1], all[i]);
+        if (auto other = shorter(feet, place, byFoot); !other.empty()) return other;
+    }
     return corners(all);
+}
+
+std::vector<Vec3> SpikeRoutes::shorter(const Vec3& feet, const Vec3& place, float byFoot, float* length) const {
+    constexpr float kWorth = .85f;  // of the way by foot
+    if (!ways_) return {};
+    const std::vector<int> route = ways_->route(ways_->nearest(feet), ways_->nearest(place), 12000);
+    bool links = false;
+    const float far = ways_->length(route, &links);
+    if (route.empty() || (byFoot >= 0 && (!links || far > byFoot * kWorth))) return {};
+    if (length) {
+        *length = far;
+        return {place};
+    }
+    return ways_->walk(*world_, feet, place, 12000);
 }
 
 std::vector<Vec3> SpikeRoutes::from(const Vec3& feet) const {
     std::vector<Vec3> all;
     if (!world_) return all;
+    if (ways_)
+        if (const int i = nearest(feet); true)
+            if (auto other = shorter(feet, spike_, i < 0 ? -1 : points_[size_t(i)].left); !other.empty()) {
+                const Vec3 before = other.size() > 1 ? other[other.size() - 2] : feet;
+                other.back() = spike_ + (before - spike_) * (kBeside / std::max(kBeside, flat(before, spike_)));
+                other.back().z = spike_.z;
+                return other;
+            }
     for (int i : chain(nearest(feet))) all.push_back(points_[size_t(i)].at);
     if (all.empty()) return all;
     std::vector<Vec3> r = corners(all);
@@ -219,5 +247,8 @@ std::vector<Vec3> SpikeRoutes::corners(const std::vector<Vec3>& all) const {
 
 float SpikeRoutes::length(const Vec3& feet) const {
     const int i = world_ ? nearest(feet) : -1;
-    return i < 0 ? -1 : points_[size_t(i)].left;
+    const float byFoot = i < 0 ? -1 : points_[size_t(i)].left;
+    if (!ways_) return byFoot;
+    float other = 0;
+    return shorter(feet, spike_, byFoot, &other).empty() ? byFoot : other;
 }

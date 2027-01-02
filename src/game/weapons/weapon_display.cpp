@@ -1,7 +1,8 @@
 // The weapon on display, as the Collection shows it: turned to be seen from the side, whatever way its file has it.
 #include "game/weapons/weapon_internal.h"
 
-void Weapon::display(Renderer& v, const Camera& cam, const Light& light, const Vec3& air, const Vec3& sun, const Display& d, float dt) {
+void Weapon::display(Renderer& v, const Camera& cam, const Light& light, const Vec3& air, const Vec3& sun, const Display& d, float dt,
+    float sunVisible) {
     if (!item_) return;
     if (!action_.empty()) {
         // it was born being drawn
@@ -20,8 +21,22 @@ void Weapon::display(Renderer& v, const Camera& cam, const Light& light, const V
     run(dt);
     if (item_->skinPack) item_->skinPack->fx.walk(dt);
     display_ = &d;
-    draw(v, cam, light, air, 1, sun);
+    draw(v, cam, light, air, sunVisible, sun);
     display_ = nullptr;
+}
+
+void Weapon::lay(Renderer& v, const Camera& cam, const Light& light, const Vec3& air, float sunVisible, const Vec3& sun, const Matrix& at, float dt) {
+    lies_ = &at;
+    display(v, cam, light, air, sun, {}, dt, sunVisible);
+    lies_ = nullptr;
+}
+
+Weapon::Look Weapon::surface(Renderer& v, const Matrix& at) {
+    Look r;
+    gathers_ = &r;
+    lay(v, {}, {}, {}, 1, {0, 0, 1}, at, 0);
+    gathers_ = nullptr;
+    return r;
 }
 
 // The longest side goes across the screen, with the muzzle or the tip to the left as in the pictures of the game, and the second one up.
@@ -112,6 +127,7 @@ void Weapon::seeSide(const std::vector<Matrix>& ga) {
 }
 
 Matrix Weapon::onDisplay(const Camera& cam, float aspect) const {
+    if (lies_) return *lies_;
     const Display& d = *display_;
     const float y = std::tan(cam.fovH * kRad / 2) * 9 / 16, x = y * aspect, away = std::max(seen_.y / (d.wide * x), seen_.z / (d.tall * y)) + seen_.x;
     const float ct = std::cos(d.turn), st = std::sin(d.turn), cl = std::cos(d.lift), sl = std::sin(d.lift);

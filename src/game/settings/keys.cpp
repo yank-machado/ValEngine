@@ -6,7 +6,7 @@
 const std::array<ActionInfo, kActionCount> kActionInfos{{{"forward", "Forward", 'W'}, {"back", "Back", 'S'},
     {"left", "Left", 'A'}, {"right", "Right", 'D'}, {"jump", "Jump", VK_SPACE}, {"crouch", "Crouch", VK_LCONTROL},
     {"walk", "Walk", VK_LSHIFT}, {"primary", "Equip Primary Weapon", '1'}, {"secondary", "Equip Secondary Weapon", '2'},
-    {"melee", "Equip Melee Weapon", '3'}, {"fire", "Primary Fire", VK_LBUTTON},
+    {"melee", "Equip Melee Weapon", '3'}, {"last_weapon", "Equip Last Used Weapon", 0}, {"fire", "Primary Fire", VK_LBUTTON},
     {"aim", "Alternate Fire / Aim Down Sights", VK_RBUTTON}, {"reload", "Reload", 'R'}, {"inspect", "Inspect Weapon", 'Y'},
     {"use", "Use Object (Doors)", 'F'}, {"spike", "Use Spike (Defuse)", '4'}, {"ability1", "Use/Equip Ability: 1", 'C'}, {"ability2", "Use/Equip Ability: 2", 'Q'},
     {"signature", "Use/Equip Ability: Signature", 'E'}, {"ultimate", "Use/Equip Ability: Ultimate", 'X'}, {"shop", "Weapon Menu", 'B'}, {"scoreboard", "Show Scoreboard", VK_TAB}, {"chat", "Open Chat", VK_RETURN},

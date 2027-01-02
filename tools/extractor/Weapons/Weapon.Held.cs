@@ -142,7 +142,7 @@ sealed partial class Weapon {
             foreach (var (x, i) in extras) {
                 Text(w, x.Point);
                 Write(w, x.P);
-                WriteMagazine(w, x.Mesh, [o.ExtraMats.ElementAtOrDefault(i) is { Length: > 0 } m ? m : x.Tint], 900);
+                WriteMagazine(w, x.Mesh, o.ExtraMats.ElementAtOrDefault(i) is { Length: > 0 } m ? [m] : x.Tint, 900);
             }
             var idle = IdleOf(o.Graph);
             w.Write(o.Plays.Count + (idle != null ? 1 : 0));

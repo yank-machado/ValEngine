@@ -9,6 +9,13 @@ struct Variation {
     std::vector<short> pcm;
 };
 
+// A long sound, at a quarter of its size (MS ADPCM, Adpcm.cs).
+struct PackedWave {
+    static constexpr int kSamples = 128, kBytes = 70;  // of each block, and of each channel of it
+    int channels = 1, rate = 32000;
+    std::vector<unsigned char> data;
+};
+
 struct SoundVoice {
     float gain = 1, lag = 0, centMin = 0, centMax = 0;
     float quieter = 0, louder = 0;  // dB: how much the volume of each play varies
@@ -23,6 +30,7 @@ struct SoundEvent {
     std::string name;
     std::vector<SoundVoice> voices;
     float goes = 0;  // seconds it takes to go when it is stopped; 0: an instant
+    int most = 0;  // how many voices at once, and the oldest leaves; 0: any
 };
 
 // What the air and the walls take from a sound: two low passes and a high shelf. Hz and dB; from kClear up nothing is taken.
@@ -52,6 +60,11 @@ public:
     void follow(const SoundEvent& e, const std::vector<std::vector<float>>& curves, float dist, float side, int which = 0);
     void stop(const SoundEvent& e);  // the sound tied to an action that ended
     void stop(const SoundEvent& e, int which);
+    // What sounds in a place, held by who started it: 0 when it could not start. from: 0 to 1, where in it. The wave must outlive it.
+    int startWave(const PackedWave& w, bool around, float from, float ratio, float gain, float side);
+    void placeWave(int id, float gain, float side);
+    bool isWaveOver(int id) const;
+    void endWave(int id);
     void update(float volume);  // of everything but playApart; call once per frame
     void muteAll();  // stops everything; call before releasing the sounds of a weapon or bot
     int sounding() const;

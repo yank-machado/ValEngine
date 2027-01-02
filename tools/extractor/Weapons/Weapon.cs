@@ -270,12 +270,13 @@ sealed partial class Weapon {
     public int Holds;
     string? itsPose;
     int itsAttached = -1;
-    string pieceColor = "";
+    // The color and the ones it inherits from: a Recon color of another weapon takes the pieces of the Phantom's.
+    List<UObject> pieceColors = [];
     static object? OfOption(FStructFallback f, string n) =>
         f.Properties.FirstOrDefault(p => p.Name.Text.StartsWith(n + "_"))?.Tag?.GenericValue;
     static FStructFallback[] Grips(List<UObject> skinPack) => Options(skinPack, "Bottom Attachment Options");
-    // Recon rolls what goes on the side too: laser, flashlight or rail cover. Both rolls start from the weapon's own seed, so the
-    // same number always comes out and each grip has its side piece.
+    // Recon rolls what goes on the side too: laser, flashlight or rail cover. They are two rolls in a row of the same
+    // stream, all options alike, so any grip goes with any side piece. It is only a piece, so all of them go in the file of each grip.
     static FStructFallback[] Sides(List<UObject> skinPack) => Options(skinPack, "Side Attachment Options");
     static FStructFallback[] Options(List<UObject> skinPack, string field) => Stats.Value(skinPack, field) is UScriptArray l
         ? [.. l.Properties.Select(p => (p.GenericValue as FScriptStruct)?.StructType).OfType<FStructFallback>()

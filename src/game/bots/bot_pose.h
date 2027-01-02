@@ -57,6 +57,15 @@ public:
     void init(const BotSkeleton& s);
     // Bones inside their parents, facing +X. velocity: of the world. crouch: 0 standing, 1 crouched.
     std::vector<Bone> of(const BotMotion& m, const Vec3& velocity, float crouch, bool alive, int body) const;
+    // Sitting on a motorcycle: what holds the hands, the feet and the waist, all of them in the same place as the result.
+    struct Ride {
+        Vec3 seat, grip[2], out[2], peg[2];  // the left one first; out: along each grip, away from the middle
+        Vec3 ahead{1, 0, 0}, up{0, 0, 1};
+        float bend = .6f;            // of the back, to the front
+        float side = 0, look = 0;    // leaning the body to the right and turning the head to the right, in radians
+        float nod = 0;               // the head, up
+    };
+    std::vector<Bone> ride(const Ride& q, int body) const;  // inside their parents
     std::vector<Matrix> place(const std::vector<Bone>& pose, const Matrix& world) const;
 private:
     using Pose = std::vector<Bone>;

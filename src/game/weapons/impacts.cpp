@@ -382,6 +382,8 @@ void Impacts::ofPart(const std::string& effect, const Matrix& where, bool stays)
     if (data_) fx_.release(data_, data_->fx, data_->pin, "part." + effect, where, -1, stays);
 }
 
+bool Impacts::hasOfPart(const std::string& effect) const { return !data_ || fx_.has("part." + effect); }
+
 void Impacts::endOfPart(const std::string& effect) { fx_.turnOff("part." + effect); }
 
 void Impacts::swing(const Vec3& p, const Vec3& n, const Vec3& dir, int which, const std::string& skin) {

@@ -24,6 +24,8 @@ Something any mode could use, such as the video player or the wall screen, goes 
 
 ## Watch out
 
+- Write the texts of the interface in English, inside `tr()`, and do not translate them: whoever translates finds them in a list
+  ([Translating](TRANSLATING.md)).
 - Do not change numbers of the weapon or of the player for a mode. Change what the mode does with the shot, in `playerShot`.
 - What uses the interface or the video card must be released in `App::close`, before the interface ends.
 - `loadLevel` runs in another thread, without the interface. What needs it, or the video services of Windows, starts after, as in

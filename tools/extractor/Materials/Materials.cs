@@ -1,5 +1,6 @@
 using CUE4Parse.FileProvider;
 using CUE4Parse.UE4.Assets.Exports.Material;
+using CUE4Parse.UE4.Objects.Core.Math;
 using CUE4Parse.UE4.Assets.Exports.Texture;
 using CUE4Parse.UE4.Assets.Objects;
 using CUE4Parse.UE4.Objects.Engine;
@@ -19,6 +20,7 @@ sealed record Material(string Name, Mode Mode, int Color, int Normal, int Mra, f
 
 // Resolves each material climbing the parent chain; the value closest to the instance wins.
 sealed class Materials(DefaultFileProvider game) {
+    Paints? paints;
     public int Largest = int.MaxValue;  // side of the largest texture: the bigger mips of the others stay out
     public bool OfWeapon;  // weapon materials follow their own glow rules
     public readonly List<Texture> Textures = [];
@@ -30,7 +32,8 @@ sealed class Materials(DefaultFileProvider game) {
     int Cube(UTextureCube t) {
         var name = t.GetPathName();
         if (index.TryGetValue(name, out var i)) return i;
-        if (t.Format.ToString() != "PF_FloatRGBA") {
+        var packed = t.Format.ToString() == "PF_BC6H" && !OfWeapon;
+        if (t.Format.ToString() != "PF_FloatRGBA" && !packed) {
             Notify("cube format not read: " + t.Format);
             return index[name] = -1;
         }
@@ -38,7 +41,7 @@ sealed class Materials(DefaultFileProvider game) {
         var l = 0;
         foreach (var m in t.PlatformData.Mips) {
             var d = m.BulkData?.Data;
-            var n = m.SizeX * m.SizeX * 48;
+            var n = packed ? (m.SizeX + 3) / 4 * ((m.SizeX + 3) / 4) * 96 : m.SizeX * m.SizeX * 48;
             if (d == null || d.Length < n) {
                 if (mips.Count > 0) break;
                 continue;
@@ -51,7 +54,7 @@ sealed class Materials(DefaultFileProvider game) {
             Notify("cube without data: " + t.Name);
             return index[name] = -1;
         }
-        Textures.Add(new Texture(name, 110, false, l, l, [.. mips]));
+        Textures.Add(new Texture(name, packed ? (byte)106 : (byte)110, false, l, l, [.. mips]));
         return index[name] = Textures.Count - 1;
     }
     public int AnyTex(UTexture? t) => t is UTextureCube c ? Cube(c) : Tex(t as UTexture2D);
@@ -154,7 +157,12 @@ sealed class Materials(DefaultFileProvider game) {
             case "Mat_bomb_marking_A":
                 op = 7;
                 colorName = "color";
-                x = [N("speed", .1f) * N("x", 0), N("speed", .1f) * N("y", 0)];
+                // three materials of this name, each with its own way to lay the picture. On Low nothing reads the speed
+                var made = root.GetPathName();
+                x = [N("x", 0), N("y", 0), 1, 1, 0, 0];
+                if (made.Contains("/Port/")) (x[2], x[3]) = (N("AlphaUtile", 1), N("AlphaVtile", 1));
+                if (made.Contains("/FoxTrot/")) (x[2], x[3], x[5]) = (Inv("AlphaUtile", 1), Inv("AlphaVtile", 1), 1);
+                if (!made.Contains("/Bonsai/")) x[4] = Inv("Depth Fade Alpha_Fade Distance", 100);
                 t = [T("texture", "Gradient_M1_NoiseA_DF")];
                 break;
             case "Mat_BombMarking_Glow":
@@ -163,9 +171,33 @@ sealed class Materials(DefaultFileProvider game) {
                 x = [N("Opacity", .25f), N("Fresnel Expo", .64f), N("Panner Speed", .257f)];
                 t = [R("Gradient_MI_WaveA")];
                 break;
+            case "TileScroll_Mat":
+                // a picture in big dots that goes down a wall, and adds to what is behind it
+                op = 10;
+                var low10 = LowNumbers(root);
+                float D(string s) => N(s, low10.GetValueOrDefault(s));
+                var turn = D("Rotation") * 2 * MathF.PI;
+                x = [D("Scroll_U"), D("Scroll_V"), MathF.Cos(turn), MathF.Sin(turn), Math.Max(D("Pixels"), 1e-5f), D("Add"), D("Mult")];
+                t = [T("Texture", root.ReferencedTextures.Select(q => q?.Load()).OfType<UTexture2D>().FirstOrDefault()?.Name ?? "")];
+                break;
+            case "M_Juliett_Market_SignGlows" or "M_Juliett_RG_SignGlows" when tx.ContainsKey("Texture"):
+                op = 11;
+                x = [N("Glow Intensity", 1)];
+                t = [T("Texture", "")];
+                break;
             case "Rift_Bombsite_plane_Mat":
                 Notify("Astra ability mark, only appears in use");
                 return new Material(name, Mode.Hidden, -1, -1, -1, 1, 1, 1);
+            case "M_Foxtrot_Water_Pyramid":
+                // on Low: two flat colors, lit and in the shade, and a picture over the whole model that says where the sun gets
+                op = 9;
+                var low = LowColors(root);
+                FLinearColor C(string s) => colors.TryGetValue(s, out var q) ? q : low.GetValueOrDefault(s);
+                var (lit, shade) = (C("Water Color and Opacity Sunlight"), C("Water Color and Opacity Shade"));
+                (pr, pg, pb) = (lit.R, lit.G, lit.B);
+                x = [0, 0, 1, 1, shade.R, shade.G, shade.B, shade.A, lit.A];  // the first four: the size of the model, in Map
+                t = [R("T_Foxtrot_Water_Pyramid_LightingMask")];
+                break;
             case "Candle_0_M0_AFlame_M":
                 op = 6;
                 x = [];
@@ -185,6 +217,30 @@ sealed class Materials(DefaultFileProvider game) {
         if (colors.TryGetValue(colorName, out var k)) (pr, pg, pb) = (k.R, k.G, k.B);
         return new Material(name, Mode.Effect, id[0], id[1], id[2], pr, pg, pb) { Color2 = id[3], Options = op,
             X = [.. x, .. new float[20 - x.Length]] };
+    }
+
+    static Dictionary<string, FLinearColor> LowColors(UMaterialInterface m) {
+        var r = new Dictionary<string, FLinearColor>(StringComparer.OrdinalIgnoreCase);
+        if (Paints.ForLow(m) is {} sm)
+            foreach (var q in ((FMaterialShaderMapContent)sm.Content).MaterialCompilationOutput.UniformExpressionSet.UniformNumericParameters)
+                if (q.Value is FLinearColor v) r.TryAdd(q.ParameterInfo.Name.ToString()!, v);
+        return r;
+    }
+
+    // The sea (EnvOcean_MAT): its textures are masks that mix three colors, and none of them is its color.
+    Material? Sea(string name, UMaterial root, Dictionary<string, FLinearColor> colors, SortedDictionary<string, float> stats, UMaterialInterface own) {
+        var (numbers, low) = (LowNumbers(own), LowColors(root));
+        float N(string s) => stats.TryGetValue(s, out var q) ? q : numbers.GetValueOrDefault(s);
+        FLinearColor C(string s) => colors.TryGetValue(s, out var q) ? q : low.GetValueOrDefault(s);
+        int T(string end) => Tex(root.ReferencedTextures.Select(t => t?.Load()).OfType<UTexture2D>().FirstOrDefault(t => t.Name == end));
+        var (noise, foam, bars) = (T("Gradient_M1_NoiseE"), T("Gradient_M1_CausticA_DF"), T("Gradient_M1_BarA"));
+        if (noise < 0 || foam < 0 || bars < 0) return null;
+        var (deep, shallow, white, shade, least) = (C("ocean deep color"), C("ocean shallow color"), C("ocean white water"), C("AO color"),
+            C("Min Light Brightness Color"));
+        return new Material(name, Mode.Opaque, noise, foam, bars, deep.R, deep.G, deep.B) { Options = 1 << 23, R2 = shallow.R, G2 = shallow.G, B2 = shallow.B,
+            OnR = shade.R, OnG = shade.G, OnB = shade.B, X = [N("white water distort"), N("uv tile v"), N("Mask Blend Power"),
+                N("white water mask Blend Power"), 1, 0, 0, 1, white.R, white.G, white.B, 0, 0, 0, 0, N("Min Light Brightness"),
+                least.R, least.G, least.B, 0] };
     }
 
     // The numbers of the version the game draws on Low, with the value each one has when the material says nothing.
@@ -236,12 +292,16 @@ sealed class Materials(DefaultFileProvider game) {
             bothSides ??= m.GetOrDefault("TwoSided", false);
         }
         if (!OfWeapon && u is UMaterial ef && Effect(name, ef, tx, colors, keys, stats) is {} isReady) return isReady;
+        if (!OfWeapon && u is UMaterial { Name: "EnvOcean_MAT" } sea && Sea(name, sea, colors, stats, (UMaterialInterface)o) is {} water) return water;
         int P(params string[] ns) {
             foreach (var n in ns)
                 if (tx.TryGetValue(n, out var t) && t != null) return Tex(t);
             return -1;
         }
-        int color = P("Diffuse", "Diffuse A", "Albedo", "Texture");
+        // Some materials have a texture of their own for Low.
+        bool Alternative(string layer) => !OfWeapon && keys.TryGetValue($"Use Alternative Diffuse {layer}on Low", out var q) && q;
+        int color = Alternative("") || Alternative("A ") ? P("Diffuse Low", "Diffuse A Low") : -1;
+        if (color < 0) color = P("Diffuse", "Diffuse A", "Albedo", "Texture", "Texture A");
         if (color < 0 && !OfWeapon) color = P("RGBA", "None");
         // The scenery on Low has no relief and no roughness.
         int nor = OfWeapon ? P("Normal", "Texture A Normal") : -1, mra = OfWeapon ? P("MRA", "MRA A", "MRS") : -1;
@@ -280,8 +340,19 @@ sealed class Materials(DefaultFileProvider game) {
         if (mode == Mode.Opaque && color < 0)
             Notify($"opaque without color: {name[(name.LastIndexOf('.') + 1)..]} base={u?.Name} [{string.Join(',', tx.Keys)}]");
         var (r, g, bl) = colors.TryGetValue("DiffuseColor", out var k) || colors.TryGetValue("Layer A Tint", out k)
-            || (!OfWeapon && colors.TryGetValue("Color Mult", out k)) ? (k.R, k.G, k.B) : tx.ContainsKey("Texture RGB")
+            || (!OfWeapon && (colors.TryGetValue("Color Mult", out k) || colors.TryGetValue("Color Tint A", out k) || colors.TryGetValue("Diffuse A Tint", out k)
+                || colors.TryGetValue("Salt Color Tint", out k))) ? (k.R, k.G, k.B) : tx.ContainsKey("Texture RGB")
             ? (.2f, .11f, .07f) : color >= 0 ? (1f, 1f, 1f) : (.35f, .35f, .35f);
+        // The mud of Split: nothing to choose in it, and how dark it is comes written in its program.
+        if (!OfWeapon && mode == Mode.Opaque && color >= 0 && o == u && u is UMaterial alone && (paints ??= new(game, this)).WrittenTint(alone) is {} fixedTint) {
+            (r, g, bl) = (fixedTint.R, fixedTint.G, fixedTint.B);
+            Log.Step("Written color", $"{alone.Name}: {r:0.###} {g:0.###} {bl:0.###}");
+        }
+        // The far waters of Lotus and Summit have a program of their own; of it there is only the color, without what they reflect.
+        if (!OfWeapon && mode == Mode.Opaque && color < 0 && u is UMaterial flat && flat.Name.Contains("Water")) {
+            var low = LowColors(flat);
+            if (low.TryGetValue("Flat Water Color", out k) || low.TryGetValue("Color and Opacity", out k)) (r, g, bl) = (k.R, k.G, k.B);
+        }
         bool TurnsOn(string s) => keys.TryGetValue(s, out var q) && q;
         var end = new Material(name, mode, color, nor, mra, r, g, bl);
         end.Options = (TurnsOn("Use Vertex Color") ? 1 : 0) | (TurnsOn("Use Vertex Alpha") ? 4 : 0)
@@ -313,9 +384,9 @@ sealed class Materials(DefaultFileProvider game) {
                 general ? N("Roughness Min", .1f) : N("Roughness A Min", .1f), general ? N("Roughness Max", .75f)
                 : N("Roughness A Max", .75f), N("Specular Lighting Mult", 1), N("Roughness B Mult", 1), N("Roughness B Min", .1f),
                 N("Roughness B Max", .75f), N("Min Light Brightness", 0), ml.Item1, ml.Item2, ml.Item3, N("AO B", 0)];
+            // a face is only drawn from its front
+            if (bothSides != true && (!OfWeapon || mode == Mode.Transparent)) end.Options |= 1 << 22;
             if (mode == Mode.Transparent) {
-                // a sheet of glass has a face to each side, and only the one turned to the camera is drawn
-                if (bothSides != true) end.Options |= 1 << 22;
                 // the opacity is min((alpha * the one of the color)^power, 1), as in the program of the game
                 if (u?.Name == "BaseEnv_MAT_V4" && Ch("Use Alpha Power", true)) {
                     end.Options |= 1 << 21;
@@ -329,7 +400,10 @@ sealed class Materials(DefaultFileProvider game) {
         }
         if (u?.Name.Contains("_Blend_") == true) {
             end.Options |= 2;
-            end.Color2 = P("Diffuse B");
+            // "Blend Tint Only": layer B is the texture of layer A with its own tint
+            var sameTexture = TurnsOn("Blend Tint Only");
+            end.Color2 = sameTexture ? color : Alternative("B ") && P("Diffuse B Low") is var forLow and >= 0 ? forLow : P("Diffuse B");
+            if (sameTexture) end.X[3] = 1;
             if (OfWeapon) (end.Normal2, end.Mra2) = (P("Texture B Normal"), P("MRA B"));
             if (colors.TryGetValue("Layer B Tint", out k)) (end.R2, end.G2, end.B2) = (k.R, k.G, k.B);
         }
@@ -356,6 +430,12 @@ sealed class Materials(DefaultFileProvider game) {
                         colors.Select(c => $"{c.Key}=({c.Value.R:0.00},{c.Value.G:0.00},{c.Value.B:0.00})")));
             }
         if (colors.TryGetValue("AO color", out k)) (end.OnR, end.OnG, end.OnB) = (k.R, k.G, k.B);
+        if (u is UMaterial { Name: "BasaltEnv_MAT" } basalt) {
+            // stones with the edges of another picture, one over the whole model, and what is hidden between them glows
+            end.Color2 = Tex(basalt.ReferencedTextures.Select(t => t?.Load()).OfType<UTexture2D>().FirstOrDefault(t => t.Name.Contains("Edging")));
+            end.Options |= 1 << 24;
+            (end.X[2], end.X[3]) = (stats.GetValueOrDefault("AO Mask Power", 1), stats.GetValueOrDefault("UVTiling A", 1));
+        }
         end.Power = stats.GetValueOrDefault("Mask Blend Power", OfWeapon ? 1 : 10);
         end.Glow = stats.GetValueOrDefault("Emissive Mult", 1);
         if (!OfWeapon && (end.Options & 10) == 8) {

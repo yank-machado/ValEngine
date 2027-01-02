@@ -55,6 +55,7 @@ namespace names {
     inline constexpr const char* kBlood = "sangue";
     inline constexpr const char* kPiece = "peca";
     inline constexpr const char* kPiece0Prefix = "peca0:";
+    inline constexpr const char* kOptionPrefix = "option>";  // option>1/3>Socket: the second of three pieces, and only one shows
     inline constexpr const char* kPiece1Prefix = "peca1:";
     inline constexpr const char* kSight = "mira";
     inline constexpr const char* kSightOpen = "miraabre";

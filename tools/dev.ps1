@@ -47,6 +47,10 @@ function Initialize-Parser {
     $env:PATH = (Split-Path (Find-Tool cmake)) + ';' + $env:PATH
 }
 
+# Nearly all the files are in a few projects, and MSBuild compiles the ones of a project one by one. With this it compiles several, and
+# the limit is of the whole build, not of each project.
+$several = '/p:UseMultiToolTask=true', '/p:EnforceProcessCountAcrossBuilds=true'
+
 function Assert-Done([string]$what) { if ($LASTEXITCODE) { throw "$what failed" } }
 
 # Everything a player needs, without anything installed besides VALORANT, and nothing of this computer in it.
@@ -55,7 +59,7 @@ function New-Package {
     $cmake = Find-Tool cmake; $out = "$root\build\package"; $folder = "$out\ValEngine"
     if (Test-Path $folder) { Remove-Item $folder -Recurse -Force }
     & $cmake -S $root -B "$out\cmake" -A x64 '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded' | Out-Host; Assert-Done 'cmake'
-    & $cmake --build "$out\cmake" --config Release --target ValEngine launcher --parallel -- /v:m /nologo /nr:false | Out-Host; Assert-Done 'The build'
+    & $cmake --build "$out\cmake" --config Release --target ValEngine launcher --parallel -- /v:m /nologo /nr:false $several | Out-Host; Assert-Done 'The build'
     dotnet publish "$root\tools\extractor" -c Release -r win-x64 --self-contained -o "$folder\play\extractor" `
         -p:DebugType=none -p:DebugSymbols=false "-p:PathMap=$root=/ValEngine" --artifacts-path "$out\dotnet" -v:m -nologo | Out-Host
     Assert-Done 'The extractor'
@@ -138,6 +142,12 @@ function Copy-Version([string]$from, [string]$to, [string]$there) {
     elseif ([IO.File]::Exists("$there.version")) { [IO.File]::WriteAllText("$to.version", "1`n") }
 }
 
+# The number a file was read with. The sounds of the surfaces have a single one, on their list.
+function Get-Number([string]$folder, [string]$p) {
+    $file = if ($p -like 'surfaces\*') { "$folder\surfaces\list.txt.version" } else { "$folder\$p.version" }
+    if ([IO.File]::Exists($file)) { [int][IO.File]::ReadAllText($file) } else { 1 }
+}
+
 function Update-Copy {
     # each folder has its own chunks: a link to the folder of the other would let a cleanup here delete the ones there
     if ((Test-Path "$copy\chunks") -and (Get-Item "$copy\chunks").LinkType) { [IO.Directory]::Delete("$copy\chunks") }
@@ -193,6 +203,8 @@ function Step-Version {
 
 function Publish-Build {
     $next = "$player\play\next"; $staging = "$player\play\staging"
+    # data_versions.txt is inside the extractor too, and affected.ps1 may have changed it since the last time it was built
+    dotnet build "$root\tools\extractor" -c Release -v:q -nologo -clp:ErrorsOnly | Out-Host; Assert-Done 'The extractor'
     # one delivery still waiting: this one goes on top of it
     if ((Test-Path $next) -and !(Test-Path $staging)) { Rename-Item $next 'staging' }
     [void](New-Item -ItemType Directory -Force "$staging\app\extractor", "$staging\data")
@@ -205,8 +217,12 @@ function Publish-Build {
     $theirs = Get-Files $data; $mine = Get-Files $copy; $known = Read-List
     foreach ($p in $mine.Keys) {
         if ($p -like '*.version' -or $p -match $ownedByPlayer -or $mine[$p] -eq $theirs[$p] -or $mine[$p] -eq $known[$p]) { continue }
+        # the game reads an old map again by itself, when it is clicked
+        if ($p -match '^[^\\]+\.(map|air|amb)$') { continue }
         # a skin the player deleted, or read again since, stays that way: the game reads the missing ones when they are chosen
         if ($p -like 'skins\*' -and (!$theirs[$p] -or [long]($theirs[$p] -split ' ')[1] -ge [long]($mine[$p] -split ' ')[1])) { continue }
+        # the game has already read a newer one there
+        if ($theirs[$p] -and (Get-Number $data $p) -gt (Get-Number $copy $p)) { continue }
         Copy-Light "$copy\$p" "$staging\data\$p"
         Copy-Version "$copy\$p" "$staging\data\$p" "$data\$p"
         "data: $p"
@@ -249,7 +265,9 @@ switch ($Command) {
     'build' {
         $cmake = Find-Tool cmake
         if (!(Test-Path "$build\CMakeCache.txt")) { & $cmake -S $root -B $build -A x64 }
-        & $cmake --build $build --config Release --parallel ([Math]::Max(1, [Environment]::ProcessorCount - 2)) -- /v:m /nologo /nr:false
+        # two processors stay for whoever is using the computer; on GitHub there is nobody
+        $cores = if ($env:CI) { [Environment]::ProcessorCount } else { [Math]::Max(1, [Environment]::ProcessorCount - 2) }
+        & $cmake --build $build --config Release --parallel $cores -- /v:m /nologo /nr:false $several "/p:MultiProcMaxCount=$cores"
         $failed = $LASTEXITCODE
         if (!$failed) {
             Copy-Item "$root\VERSION" "$build\Release\version.txt" -Force

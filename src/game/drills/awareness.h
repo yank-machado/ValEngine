@@ -26,6 +26,7 @@ public:
     void step(const Player& p, float dt);  // once per step: running is heard by who is near, walking is not
     void shot(const Vec3& eyes);
     void defuse(const Vec3& spike);
+    void noise(const Vec3& at);  // a door that opened or a portal that took somebody
     void death(const Vec3& feet);  // of an ally
     void look(const Bot& b);  // once per step of each bot: who it sees, and what it finds empty
     // Empty when nobody knows anything, or it was too long ago.

@@ -2,6 +2,7 @@
 // WBP_WeaponStatsPanel): a column for each kind of weapon and, on the right, the numbers of the one under the mouse. It only changes the
 // weapon: the skins are in the Collection.
 #include "app/app.h"
+#include "game/ui/language.h"
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -10,22 +11,17 @@
 namespace {
     constexpr float kTopY = 176, kBottomY = 850, kDetails = 380, kLoadout = 354;
 
-    std::string upper(std::string t) {
-        for (char& c : t) c = char(std::toupper(static_cast<unsigned char>(c)));
-        return t;
-    }
-
     template <class... A> std::string line(const char* how, A... a) {
         char b[128];
         std::snprintf(b, sizeof b, how, a...);
         return b;
     }
 
-    std::string priceOf(const WeaponInfo& w) { return w.price >= 1000 ? line("\xC2\xA4%d,%03d", w.price / 1000, w.price % 1000) : w.price ? line("\xC2\xA4%d", w.price) : "FREE"; }
+    std::string priceOf(const WeaponInfo& w) { return w.price >= 1000 ? line("\xC2\xA4%d,%03d", w.price / 1000, w.price % 1000) : w.price ? line("\xC2\xA4%d", w.price) : tr("FREE"); }
 
     std::string kindOf(const WeaponInfo& w) {
-        const std::string c = upper(w.category);
-        return c.ends_with('S') ? c.substr(0, c.size() - 1) : c;
+        const std::string c = upperCase(tr(w.category));
+        return inEnglish() && c.ends_with('S') ? c.substr(0, c.size() - 1) : c;
     }
 
     float spreadOf(const Stability& s) { return s.exists ? curveValue(s.error, 0) : 0; }
@@ -38,6 +34,7 @@ void App::buy(const std::string& name) {
     const Skin* skin = findSkin(name, color);
     const bool already = isCurrent(weaponFile(name));
     weapon.refill(name);
+    born.erase(name);
     use(name, skin && isCurrent(skinFile(dataFolder, *skin), "TRAt") ? color : "");
     if (already) ui.shopOpen = false;
     else bought = name;
@@ -89,7 +86,7 @@ void App::drawShop() {
             if (std::string(kind) != w->category) {
                 if (*kind) y += kBetween - kGap;
                 kind = w->category;
-                kit.middle(HudArt::Medium, 10, {x + c.wide / 2, y + 9}, upper(kind), MenuKit::cream());
+                kit.middle(HudArt::Medium, 10, {x + c.wide / 2, y + 9}, upperCase(tr(kind)), MenuKit::cream());
                 y += kHeader;
             }
             bool over = false;
@@ -100,9 +97,9 @@ void App::drawShop() {
         x += c.wide + c.after;
     }
     shopStats(viewed, {x, kTopY + kHeader});
-    if (request.reading) kit.middle(HudArt::Medium, 12, {kit.center(), 910}, "Reading " + request.weapon + " from your VALORANT...", MenuKit::cream());
+    if (request.reading) kit.middle(HudArt::Medium, 12, {kit.center(), 910}, tr("Reading ") + tr(request.weapon) + tr(" from your VALORANT..."), MenuKit::cream());
     const auto& keys = settings.keys.t[ActShop];
-    kit.middle(HudArt::Medium, 10, {kit.center(), 1010}, keyName(keys[0] ? keys[0] : keys[1]) + " OR ESC TO CLOSE", MenuKit::cream(.6f), 1);
+    kit.middle(HudArt::Medium, 10, {kit.center(), 1010}, tr(keyName(keys[0] ? keys[0] : keys[1])) + tr(" OR ESC TO CLOSE"), MenuKit::cream(.6f), 1);
     kit.end();
 }
 
@@ -122,7 +119,7 @@ bool App::shopTile(const WeaponInfo& w, ImVec2 at, ImVec2 size, bool& over) {
         const float k = std::min(size.x * .7f / gun->w, size.y * .5f / gun->h) * (1 + .15f * lit - .06f * held), wide = gun->w * k, tall = gun->h * k;
         art.image(gun, {at.x + (size.x - wide) / 2, at.y + size.y * .4f - tall / 2}, {wide, tall}, HudColor{1, 1, 1, .85f + .15f * lit}, true);
     }
-    const std::string name = upper(w.name), price = mine ? "OWNED" : priceOf(w);
+    const std::string name = upperCase(tr(w.name)), price = mine ? tr("OWNED") : priceOf(w);
     art.text(HudArt::Medium, 11, {right - 12 - art.measure(HudArt::Medium, 11, name).x, at.y + size.y - 24}, name, HudColor{1, 1, 1, .75f});
     art.text(HudArt::Bold, 11, {right - 12 - art.measure(HudArt::Bold, 11, price).x, at.y + size.y - 41}, price, HudColor{1, 1, 1, 1});
     return chosen;
@@ -137,7 +134,7 @@ void App::loadoutCard(ImVec2 at) {
     art.rect(at, {kLoadout, 1}, MenuKit::cream(.6f));
     art.rect({at.x, at.y + kTall}, {kLoadout, 1}, MenuKit::cream(.3f));
     art.cover(art.find("face:" + agentInUse), at, {kTall, kTall});
-    art.text(HudArt::Medium, 12, {at.x + kTall + 14, at.y + 8}, upper(agentName()), HudColor{.93f, .8f, .45f, 1});
+    art.text(HudArt::Medium, 12, {at.x + kTall + 14, at.y + 8}, upperCase(agentName()), HudColor{.93f, .8f, .45f, 1});
     // the secondary one and then the primary
     float x = at.x + kTall + 14;
     for (const int k : {1, 0}) {
@@ -164,19 +161,19 @@ void App::shopStats(const std::string& viewed, ImVec2 at) {
         art.text(face, points, {x, y}, t, c);
         x += art.measure(face, points, t).x + 7;
     };
-    word(HudArt::Bold, 13, at.y + 13, upper(viewed), MenuKit::cream());
+    word(HudArt::Bold, 13, at.y + 13, upperCase(tr(viewed)), MenuKit::cream());
     word(HudArt::Bold, 13, at.y + 13, "|", MenuKit::cream(.6f));
     word(HudArt::Bold, 13, at.y + 13, kindOf(*w), MenuKit::cream(.6f));
-    art.text(HudArt::Medium, 12, {at.x + 15, at.y + 43}, "PRIMARY FIRE", MenuKit::cream(.6f));
+    art.text(HudArt::Medium, 12, {at.x + 15, at.y + 43}, tr("PRIMARY FIRE"), MenuKit::cream(.6f));
 
     const auto found = statsOf.find(viewed);
     if (found == statsOf.end()) {
-        kit.paragraph(HudArt::Regular, 10, {at.x + 15, at.y + 96}, kDetails - 30, readings.isReading(GameData::Stats) ? "Reading the damage table from your VALORANT."
-            : "The damage table could not be read. See stats.log in the data folder.", MenuKit::cream(.7f));
+        kit.paragraph(HudArt::Regular, 10, {at.x + 15, at.y + 96}, kDetails - 30, readings.isReading(GameData::Stats) ? tr("Reading the damage table from your VALORANT.")
+            : tr("The damage table could not be read. See stats.log in the data folder."), MenuKit::cream(.7f));
         return;
     }
     const WeaponStats& n = found->second;
-    const std::string fires = n.automatic ? "Auto" : "Semi";
+    const std::string fires = n.automatic ? tr("Auto") : tr("Semi");
     const float from = right - 15 - art.measure(HudArt::Regular, 11, fires).x;
     art.text(HudArt::Regular, 11, {from, at.y + 44}, fires, MenuKit::cream(.8f));
     kit.fit(art.find("ammo"), {from - 26, at.y + 42}, {20, 20}, MenuKit::cream());
@@ -189,12 +186,12 @@ void App::shopStats(const std::string& viewed, ImVec2 at) {
         std::string value;
     };
     const float hip = spreadOf(n.released), sight = n.zoom.empty() ? 0 : std::max(0.f, hip * n.released.aError.sight[0] + n.released.aError.sightSum[0]);
-    const Fact facts[]{{"RUN SPEED", "M/SEC", [](const WeaponStats& s) { return s.speed; }, false, line("%.3g", n.speed * kRun)},
-        {"EQUIP SPEED", "SEC", [](const WeaponStats& s) { return s.equip; }, true, line("%.3g", n.equip)},
-        {"RELOAD SPEED", "SEC", [](const WeaponStats& s) { return s.reload.duration; }, true, line("%.3g", n.reload.duration)},
-        {"MAGAZINE", "RDS", [](const WeaponStats& s) { return float(s.magazine); }, false, line("%d", n.magazine)},
-        {"FIRE RATE", "RDS/SEC", [](const WeaponStats& s) { return s.shot.fireRate; }, false, line("%.4g", n.shot.fireRate)},
-        {"1ST SHOT SPREAD", sight > 0 ? "HIP/ADS" : "DEG", [](const WeaponStats& s) { return spreadOf(s.released); }, true,
+    const Fact facts[]{{tr("RUN SPEED"), tr("M/SEC"), [](const WeaponStats& s) { return s.speed; }, false, line("%.3g", n.speed * kRun)},
+        {tr("EQUIP SPEED"), tr("SEC"), [](const WeaponStats& s) { return s.equip; }, true, line("%.3g", n.equip)},
+        {tr("RELOAD SPEED"), tr("SEC"), [](const WeaponStats& s) { return s.reload.duration; }, true, line("%.3g", n.reload.duration)},
+        {tr("MAGAZINE"), tr("RDS"), [](const WeaponStats& s) { return float(s.magazine); }, false, line("%d", n.magazine)},
+        {tr("FIRE RATE"), tr("RDS/SEC"), [](const WeaponStats& s) { return s.shot.fireRate; }, false, line("%.4g", n.shot.fireRate)},
+        {tr("1ST SHOT SPREAD"), sight > 0 ? tr("HIP/ADS") : tr("DEG"), [](const WeaponStats& s) { return spreadOf(s.released); }, true,
             sight > 0 ? line("%.3g / %.3g", hip, sight) : line("%.3g", hip)}};
     float y = at.y + 81;
     constexpr float kFactWide = 160, kFactTall = 50, kPitch = 80;
@@ -208,10 +205,13 @@ void App::shopStats(const std::string& viewed, ImVec2 at) {
         kit.border(p, {kFactWide, kFactTall}, MenuKit::cream(.3f));
         art.rect({p.x + kFactWide * .2f, p.y}, {kFactWide * .6f, 1}, MenuKit::cream());
         art.diamond({p.x + kFactWide / 2, p.y}, 3, MenuKit::cream(), true);
-        const ImVec2 v = art.measure(HudArt::Medium, 16, f.value), u = art.measure(HudArt::Regular, 9, f.unit);
-        const float start = p.x + (kFactWide - v.x - 8 - u.x) / 2;
-        art.text(HudArt::Medium, 16, {start, p.y + 22 - v.y / 2}, f.value, MenuKit::cream());
-        art.text(HudArt::Regular, 9, {start + v.x + 8, p.y + 23 - u.y / 2}, f.unit, HudColor{1, 1, 1, .4f});
+        // A pair of spread values and its localized unit can be wider than the cell.
+        const float width = art.measure(HudArt::Medium, 16, f.value).x + 8 + art.measure(HudArt::Regular, 9, f.unit).x;
+        const float scale = std::min(1.f, (kFactWide - 12) / width);
+        const ImVec2 v = art.measure(HudArt::Medium, 16 * scale, f.value), u = art.measure(HudArt::Regular, 9 * scale, f.unit);
+        const float start = p.x + (kFactWide - v.x - 8 * scale - u.x) / 2;
+        art.text(HudArt::Medium, 16 * scale, {start, p.y + 22 - v.y / 2}, f.value, MenuKit::cream());
+        art.text(HudArt::Regular, 9 * scale, {start + v.x + 8 * scale, p.y + 23 - u.y / 2}, f.unit, HudColor{1, 1, 1, .4f});
         float least = 1e9f, most = -1e9f;
         for (const auto& [name, s] : statsOf) {
             if (!findWeapon(name)) continue;
@@ -224,7 +224,7 @@ void App::shopStats(const std::string& viewed, ImVec2 at) {
         art.rect({p.x + 1, p.y + kFactTall - 6}, {(kFactWide - 2) * kit.glide(f.name, .08f + .92f * part, 14), 5}, MenuKit::green());
     }
     y += 3 * kPitch + 14;
-    shopDamage(n.shot, {at.x, y}, "DAMAGE");
+    shopDamage(n.shot, {at.x, y}, tr("DAMAGE"));
     y = at.y + 81 + block + 5;
 
     // the other way of firing it
@@ -234,10 +234,10 @@ void App::shopStats(const std::string& viewed, ImVec2 at) {
     const float tall = alternates ? 222.f : 126.f;
     art.rect({at.x, y}, {kDetails, tall}, MenuKit::cream(.1f));
     x = at.x + 15;
-    word(HudArt::Bold, 12, y + 12, "ALT FIRE", MenuKit::cream(.6f));
+    word(HudArt::Bold, 12, y + 12, tr("ALT FIRE"), MenuKit::cream(.6f));
     word(HudArt::Bold, 12, y + 12, "|", MenuKit::cream(.6f));
-    word(HudArt::Bold, 12, y + 12, alternates ? n.alt.pellets > 1 ? "BURST" : "SHOT" : "AIM DOWN SIGHTS", MenuKit::cream());
-    if (alternates) return shopDamage(n.alt, {at.x, y + 38}, n.altExplodes ? "AIR BURST" : "DAMAGE");
+    word(HudArt::Bold, 12, y + 12, alternates ? n.alt.pellets > 1 ? tr("BURST") : tr("SHOT") : tr("AIM DOWN SIGHTS"), MenuKit::cream());
+    if (alternates) return shopDamage(n.alt, {at.x, y + 38}, n.altExplodes ? tr("AIR BURST") : tr("DAMAGE"));
     float down = y + 44;
     const auto entry = [&](const char* name, const std::string& value) {
         art.text(HudArt::Medium, 11.5f, {at.x + 15, down}, name, MenuKit::cream(.6f));
@@ -246,9 +246,9 @@ void App::shopStats(const std::string& viewed, ImVec2 at) {
     };
     std::string zooms;
     for (const ZoomLevel& z : n.zoom) zooms += (zooms.empty() ? "" : " / ") + line("%.3gx", z.magnification);
-    entry("ZOOM", zooms);
-    entry("FIRE RATE", line("%.3g%% (%.4g RDS/SEC)", n.zoomFireRate * 100, n.shot.fireRate * n.zoomFireRate));
-    entry("MOVE SPEED", line("%.3g%% (%.4g M/SEC)", n.zoomSpeed * 100, n.speed * n.zoomSpeed * kRun));
+    entry(tr("ZOOM"), zooms);
+    entry(tr("FIRE RATE"), line(tr("%.3g%% (%.4g RDS/SEC)"), n.zoomFireRate * 100, n.shot.fireRate * n.zoomFireRate));
+    entry(tr("MOVE SPEED"), line(tr("%.3g%% (%.4g M/SEC)"), n.zoomSpeed * 100, n.speed * n.zoomSpeed * kRun));
 }
 
 // What a shot takes from the head, the body and the legs, with a column for each distance.

@@ -6,7 +6,7 @@
 #include <utility>
 
 // Not over the music, which has no ground to move on, nor with the editor or the main menu open.
-bool App::usesAbilities() const { return abilities && !rhythm && !editor && !level.isMenu; }
+bool App::usesAbilities() const { return abilities && !rhythm && !editor && !level.isMenu && !deathmatch(); }
 
 bool App::abilityInHand() const { return usesAbilities() && abilities->takesHands(); }
 
@@ -20,7 +20,7 @@ void App::pollAbilities() {
         abilitiesError.clear();
         weapon.stim = knife.stim = {};
         bots.glares.clear();
-        bots.unseen = false;
+        bots.hidden = false;
         if (std::exchange(abilityTook, false)) (hand == 2 ? knife : weapon).unholster();
     }
     if (readings.poll(GameData::Abilities, time) == 2) abilitiesError = "could not be read from the game";
@@ -43,7 +43,7 @@ void App::abilityKeys() {
         abilityClicks.down[k] = held[ActAbilityC + k];
         abilityClicks.clicked[k] |= clicked[ActAbilityC + k];
     }
-    abilityClicks.leaves |= clicked[ActPrimary] || clicked[ActSecondary] || clicked[ActMelee];
+    abilityClicks.leaves |= clicked[ActPrimary] || clicked[ActSecondary] || clicked[ActMelee] || clicked[ActLastWeapon];
     // the click that chose something in a menu does not throw a knife
     const bool shoots = triggerReleased && !ui.shopOpen && !(drill && drill->holds());
     abilityClicks.fire = shoots && valid[ActFire];
@@ -53,6 +53,8 @@ void App::abilityKeys() {
 void App::pushAbilities(Command& c, float step) const {
     c.jumpHeld = held[ActJump] && alive;
     if (usesAbilities() && alive) abilities->push(c, player, level.world(), step);
+    c.top *= mods.rules[RuleSpeed];
+    c.gravity *= mods.rules[RuleGravity];
 }
 
 // After each step of the movement.
@@ -66,6 +68,10 @@ void App::stepAbilities(const Command& c) {
         return next;
     }());
     if (!alive || defuse.busy() || (drill && drill->holds())) in = {};
+    if (player.rope) {  // Debuff_RopeAscender: no abilities
+        in = {};
+        in.leaves = true;
+    }
     in.eye = player.pos + Vec3{0, 0, player.eye};
     in.look = {std::cos(yaw) * std::cos(pitch), std::sin(yaw) * std::cos(pitch), std::sin(pitch)};
     in.moves = c;
@@ -80,6 +86,7 @@ void App::stepAbilities(const Command& c) {
     if (takes == std::exchange(abilityTook, takes)) return;
     if (takes) {
         (hand == 2 ? knife : weapon).store(sound);
+        abilityHand = hand;
         if (settings.autoEquip > 0) pickStrongest();
         return;
     }
@@ -96,7 +103,7 @@ void App::applyAbilities() {
     const AbilityKit::Stim& s = abilities->stim;
     weapon.stim = knife.stim = {s.fires, s.settles, s.equips, s.reloads};
     bots.glares = abilities->glares;
-    bots.unseen = abilities->unseen;
+    bots.hidden = abilities->unseen;
 }
 
 // What was thrown in the last steps, and what is seen and heard of everything.
@@ -116,6 +123,7 @@ void App::abilityShot(const AbilityShot& s) {
     const Vec3 x = s.dir, y = Vec3{-std::sin(yaw), std::cos(yaw), 0}, z = cross(x, y);
     std::vector<std::pair<Hit, bool>> dead;
     bool head = false, body = false, isNew = true;
+    mods.cause = abilities->killer(s.key);
     for (int k = 0; k < s.count; k++) {
         // in a burst, one in the middle and the others around it
         const float turn = s.count > 1 && k > 0 ? 6.2831853f * float(k - 1) / float(s.count - 1) : 0, off = k > 0 ? s.spread * .0174532925f : 0;

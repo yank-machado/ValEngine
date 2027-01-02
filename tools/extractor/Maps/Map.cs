@@ -24,13 +24,14 @@ sealed partial class Map(DefaultFileProvider game, string code) {
         public required Vector3[] Pos, Nor;
         public required Vector2[] Uv, LightUv;
         public int Colors, Lod;
+        public Vector4[] More = [];  // three per vertex: layers 1 and 2, layer 3, and the tangent with the side of the other one
         public required uint[] Idx;
         public required Section[] Sections;
         public required string[] Materials;
     }
     // Light: baked lighting texture (-1 none), UV scale and offset and the two scale/add pairs that decode color and direction.
     sealed record Piece(int Mesh, Matrix4x4 M, int[] Materials, int Colors, UTexture2D? Light, Vector4 Uv, Vector4[] Dec,
-        UTexture2D? Shadow, byte[] Surfaces, int Part = -1, bool ShowsLife = false);
+        UTexture2D? Shadow, byte[] Surfaces, int Part = -1, Life Life = Life.None, float[]? Own = null);
     // Fog: density, falloff, height, start; color and maximum opacity; color and exponent in the sun's direction. Indirect light:
     // color times intensity of the map's image volume.
     readonly float[] fog = new float[12];
@@ -54,7 +55,7 @@ sealed partial class Map(DefaultFileProvider game, string code) {
     readonly SortedDictionary<string, int> ignored = [];
 
     // Dynamic sublevels of other modes or of production stay out.
-    static readonly string[] AcceptedDynamics = ["_Mode_BombMode", "_LightingBlockers"];
+    static readonly string[] AcceptedDynamics = ["_Mode_BombMode", "_Modes_BombMode", "_LightingBlockers", "_Lighting"];
 
     readonly List<byte> collisionSurface = [], playerSurface = [], bulletSurface = [];  // surface type (EAresSurfaceType) of each triangle
     readonly Dictionary<string, List<(int Vertices, int Material)>> segments = [];
@@ -62,7 +63,7 @@ sealed partial class Map(DefaultFileProvider game, string code) {
     // playerOnly: invisible walls bullets go through; bulletOnly: walls the player never touches, because there is an invisible
     // one in front, but that stop bullets and sight
     readonly List<Vector3> collision = [], playerOnly = [], bulletOnly = [];
-    readonly List<(Vector3 Min, Vector3 Max)> fallZones = [];
+    readonly List<(Vector3 Axis0, Vector3 Axis1, Vector3 Axis2, Vector3 Offset, float MinZ)> fallZones = [];
     readonly Dictionary<string, Vector3[]> shapes = [];
     readonly List<(Vector3 Pos, float Yaw, string Type)> spawnPoints = [];
     Vector3 sun = new(-.5f, .35f, .8f), sunColor = Vector3.One;
@@ -80,7 +81,7 @@ sealed partial class Map(DefaultFileProvider game, string code) {
         var m = Matrix4x4.Identity;
         for (USceneComponent? a = c; a != null; a = a.TryGetValue(out FPackageIndex parent, "AttachParent")
             ? parent.Load<USceneComponent>() : null) {
-            var loc = a.GetOrDefault("RelativeLocation", FVector.ZeroVector);
+            var loc = Started(a) ?? a.GetOrDefault("RelativeLocation", FVector.ZeroVector);
             var rot = a.GetOrDefault("RelativeRotation", FRotator.ZeroRotator);
             m *= Matrix(new FTransform(rot, loc, a.GetOrDefault("RelativeScale3D", FVector.OneVector)));
         }
@@ -108,7 +109,8 @@ sealed partial class Map(DefaultFileProvider game, string code) {
         var ib = lod.IndexBuffer!.Buffer!;
         var idx = new uint[ib.Length];
         for (var i = 0; i < idx.Length; i++) idx[i] = (uint)ib[i];
-        var channel = sm.GetOrDefault("LightMapCoordinateIndex", 1);
+        var channel = sm.GetOrDefault("LightMapCoordinateIndex", 0);  // what the engine has when the model does not say it
+        if (sm.GetOrDefault("LightMapCoordinateIndex", -1) < 0 && uv[0].UV.Length > 1) Ignore("light in the first layer of coordinates");
         meshes.Add(new Mesh { Name = name, Idx = idx, Lod = Array.IndexOf(sm.RenderData!.LODs!, lod),
             Colors = StoreColors(lod.ColorVertexBuffer?.Data, v.Length), LightUv = Array.ConvertAll(uv, u => {
             var q = u.UV[Math.Clamp(channel, 0, u.UV.Length - 1)];
@@ -117,6 +119,12 @@ sealed partial class Map(DefaultFileProvider game, string code) {
             FVector n = (FVector)u.Normal[2];
             return new Vector3((float)n.X, (float)n.Y, (float)n.Z);
         }), Uv = Array.ConvertAll(uv, u => new Vector2(u.UV[0].U, u.UV[0].V)),
+            More = [.. uv.SelectMany(u => {
+                // a material can ask for more layers than the model has: the engine gives it the last one
+                Vector2 Layer(int i) => new(u.UV[Math.Min(i, u.UV.Length - 1)].U, u.UV[Math.Min(i, u.UV.Length - 1)].V);
+                var (a, b, c, t) = (Layer(1), Layer(2), Layer(3), (FVector)u.Normal[0]);
+                return (Vector4[])[new(a.X, a.Y, b.X, b.Y), new(c.X, c.Y, 0, 0), new((float)t.X, (float)t.Y, (float)t.Z, u.Normal[2].W < 0 ? -1 : 1)];
+            })],
             Sections = Array.ConvertAll(lod.Sections, s => new Section(s.MaterialIndex, s.FirstIndex, s.NumTriangles * 3)),
             Materials = Array.ConvertAll(sm.Materials, m => m?.ResolvedObject?.GetPathName() ?? "") });
         return meshIndex[name] = meshes.Count - 1;
@@ -124,9 +132,19 @@ sealed partial class Map(DefaultFileProvider game, string code) {
 
     // The collision answers of the piece: its own or, when it says so, those of its model. The game only records what differs from the
     // class, and a loose model of the map (StaticMeshActor) uses those of the model until it says otherwise.
-    static FStructFallback? Body(UStaticMeshComponent c, UBodySetup body) =>
-        c.GetOrDefault("bUseDefaultCollision", c.Outer?.Load()?.ExportType == "StaticMeshActor")
-            ? body.GetOrDefault<FStructFallback?>("DefaultInstance") : c.GetOrDefault<FStructFallback?>("BodyInstance");
+    // What a piece of a blueprint does not say is as in the blueprint: without it, the box of a portal, which only
+    // feels who is there, and the hidden halves of the pots of Bind would be walls.
+    static FStructFallback? Body(UStaticMeshComponent c, UBodySetup body) {
+        if (c.GetOrDefault("bUseDefaultCollision", c.Outer?.Load()?.ExportType == "StaticMeshActor"))
+            return body.GetOrDefault<FStructFallback?>("DefaultInstance");
+        var own = c.GetOrDefault<FStructFallback?>("BodyInstance");
+        if (c.Template?.Load()?.GetOrDefault<FStructFallback?>("BodyInstance") is not {} blueprint) return own;
+        if (own == null) return blueprint;
+        var all = new FStructFallback();
+        all.Properties.AddRange(own.Properties);
+        all.Properties.AddRange(blueprint.Properties.Where(q => own.Properties.All(o => o.Name.Text != q.Name.Text)));
+        return all;
+    }
 
     // Decides whether the piece blocks the character, from the collision responses recorded in it.
     static bool BlocksPlayer(UStaticMeshComponent c, UBodySetup body) {
@@ -135,7 +153,8 @@ sealed partial class Map(DefaultFileProvider game, string code) {
         if (bi.GetOrDefault<FName>("CollisionEnabled").Text is var e && (e.EndsWith("NoCollision") || e.EndsWith("PhysicsOnly")))
             return false;
         if (bi.GetOrDefault<FName>("CollisionProfileName")
-            .Text is "NoCollision" or "IgnoreOnlyPawn" or "OverlapOnlyPawn" or "OverlapAll" or "OverlapAllDynamic" or "Trigger")
+            .Text is "NoCollision" or "IgnoreOnlyPawn" or "OverlapOnlyPawn" or "OverlapAll" or "OverlapAllDynamic" or "Trigger"
+                or "WorldVisCollision" or "Water" or "AudioZoneTrigger")
             return false;
         foreach (var r in bi.GetOrDefault<FStructFallback?>("CollisionResponses")?.GetOrDefault<FStructFallback[]>(
             "ResponseArray", []) ?? [])
@@ -225,15 +244,23 @@ sealed partial class Map(DefaultFileProvider game, string code) {
         var i = t.LastIndexOf("SurfaceType", StringComparison.Ordinal);
         return i >= 0 && byte.TryParse(t[(i + 11)..], out var n) ? n : (byte)0;
     }
+    const byte Untyped = 255;  // World::kUntyped
+    readonly HashSet<string> untyped = [];  // materials that say nothing, them and their parents
+    byte StepSurface(UMaterialInterface? m) {
+        var surface = MaterialSurface(m);
+        return m == null || untyped.Contains(m.GetPathName()) ? Untyped : surface;
+    }
     byte MaterialSurface(UMaterialInterface? m) {
         if (m == null) return 0;
         var name = m.GetPathName();
         if (materialSurface.TryGetValue(name, out var already)) return already;
         byte r = 0;
+        untyped.Add(name);
         UObject? a = m;
         for (var k = 0; k < 12 && a != null; k++) {
             if (Surface(a.GetOrDefault<FPackageIndex?>("PhysMaterial")) is {} q) {
                 r = q;
+                untyped.Remove(name);
                 break;
             }
             a = a.GetOrDefault<FPackageIndex?>("Parent")?.Load();
@@ -251,13 +278,52 @@ sealed partial class Map(DefaultFileProvider game, string code) {
         Surface(c.GetOrDefault<FStructFallback?>("BodyInstance")?.GetOrDefault<FPackageIndex?>("PhysMaterialOverride"))
         ?? Surface(b?.GetOrDefault<FPackageIndex?>("PhysMaterial"));
 
+    // What a step sounds like (UFootstepsComponent::PlayFootstepSound): a line down the channel of the characters that looks at the
+    // triangles of the model, each with its material, and not at its simple shapes. Only what stops a character answers, so what
+    // lies on the ground without stopping anybody does not count.
+    readonly List<Vector3> stepped = [];
+    readonly List<byte> steppedSurface = [];
+    void Step(UStaticMeshComponent c, UStaticMesh sm, UBodySetup b, Vector3[] simple, Matrix4x4 world) {
+        var shape = new List<(Vector3[] Corners, byte Surface)>();
+        if (b.CollisionTraceFlag == ECollisionTraceFlag.CTF_UseSimpleAsComplex) shape.Add((simple, Anchored(c, b) ?? StepSurface(MaterialOf(c, sm, 0))));
+        else {
+            var imposed = Surface(c.GetOrDefault<FStructFallback?>("BodyInstance")?.GetOrDefault<FPackageIndex?>("PhysMaterialOverride"));
+            foreach (var (corners, mat) in Detailed(sm)) shape.Add((corners, imposed ?? StepSurface(MaterialOf(c, sm, mat))));
+        }
+        foreach (var place in c is UInstancedStaticMeshComponent ism ? ism.GetInstances().Select(i => Matrix(i.TransformData) * world) : [world])
+            foreach (var (corners, surface) in shape)
+                for (var i = 0; i + 2 < corners.Length; i += 3) {
+                    Vector3 p = Vector3.Transform(corners[i], place), q = Vector3.Transform(corners[i + 1], place), r = Vector3.Transform(corners[i + 2], place);
+                    var n = Vector3.Cross(q - p, r - p);
+                    if (MathF.Abs(n.Z) <= .02f * n.Length()) continue;  // a wall: the line goes straight down
+                    stepped.AddRange([p, q, r]);
+                    steppedSurface.Add(surface);
+                }
+    }
+    readonly Dictionary<string, List<(Vector3[] Corners, int Material)>> detailed = [];
+    List<(Vector3[] Corners, int Material)> Detailed(UStaticMesh sm) {
+        if (detailed.TryGetValue(sm.GetPathName(), out var l)) return l;
+        detailed[sm.GetPathName()] = l = [];
+        if (sm.RenderData?.LODs is not { Length: > 0 } lods) return l;
+        var lod = lods[Math.Clamp(sm.LODForCollision, 0, lods.Length - 1)];
+        if (lod.SkipLod) lod = lods.FirstOrDefault(q => !q.SkipLod);
+        foreach (var s in lod?.Sections ?? [])
+            if (s.bEnableCollision)
+                l.Add(([.. Enumerable.Range(s.FirstIndex, s.NumTriangles * 3).Select(i => {
+                    var v = lod!.PositionVertexBuffer!.Verts[(int)lod.IndexBuffer!.Buffer![i]];
+                    return new Vector3((float)v.X, (float)v.Y, (float)v.Z);
+                })], s.MaterialIndex));
+        return l;
+    }
+
     void Collide(UStaticMeshComponent c) {
         var sm = c.GetOrDefault<FPackageIndex?>("StaticMesh")?.Load<UStaticMesh>();
         var b = sm?.BodySetup?.Load<UBodySetup>();
         if (sm == null || b == null || c is USplineMeshComponent) return;
         var player = BlocksPlayer(c, b);
         var bullet = !IgnoresBullet(c, b);
-        if (!player && !bullet) return;
+        var type = c.Outer?.Load()?.ExportType ?? "";
+        if (!player && !bullet && !type.Contains("PlayerKillVolume")) return;
         if (c.Outer?.Load()?.GetOrDefault("bActorEnableCollision", true) == false) return;
         if (Environment.GetEnvironmentVariable("EXTRACTOR_CHANNELS") == "1")
             // study: collision responses of each kind of piece
@@ -272,10 +338,20 @@ sealed partial class Map(DefaultFileProvider game, string code) {
             }
         var f = Shape(sm, b);
         var m = InWorld(c);
-        var type = c.Outer?.Load()?.ExportType ?? "";
+        if (type.StartsWith("BP_RopeAscender")) return;  // the plane that says which way is which, not a wall
         if (type.Contains("PlayerKillVolume")) {
-            var q = f.Select(v => Vector3.Transform(v, m)).ToArray();
-            if (q.Length > 0) fallZones.Add((q.Aggregate(Vector3.Min), q.Aggregate(Vector3.Max)));
+            if (f.Length > 0) {
+                var lo = f.Aggregate(Vector3.Min);
+                var hi = f.Aggregate(Vector3.Max);
+                var center = (lo + hi) * .5f;
+                var half = (hi - lo) * .5f;
+                if (half.X > 1e-3f && half.Y > 1e-3f && half.Z > 1e-3f
+                    && Matrix4x4.Invert(Matrix4x4.CreateScale(half) * Matrix4x4.CreateTranslation(center) * m, out var inv)) {
+                    var minZ = f.Min(v => Vector3.Transform(v, m).Z);
+                    fallZones.Add((new(inv.M11, inv.M21, inv.M31), new(inv.M12, inv.M22, inv.M32),
+                        new(inv.M13, inv.M23, inv.M33), new(inv.M41, inv.M42, inv.M43), minZ));
+                }
+            }
             return;
         }
         if (PartOf(c) is var part and >= 0) {
@@ -284,6 +360,7 @@ sealed partial class Map(DefaultFileProvider game, string code) {
             this.parts[part].Who.AddRange(Enumerable.Repeat((!bullet ? (byte)1 : player ? (byte)0 : (byte)2, on), f.Length / 3));
             return;
         }
+        if (player) Step(c, sm, b, f, m);
         if (type.Contains("StuckPickupVolume") || type is "BombDestination_C" or "BombSpawnLocation_C" or "OrbSpawner_C")
             return;  // zones, not walls
         if (type.Contains("BlockingVolume") && !type.Contains("WeaponBlocking")) bullet = false;
@@ -316,11 +393,14 @@ sealed partial class Map(DefaultFileProvider game, string code) {
     void ReadLevel(string path, bool startsOnly = false) {
         var name = path[(path.LastIndexOf('/') + 1)..].Split('.')[0];
         var before = pieces.Count;
-        foreach (var o in game.LoadPackage(path.Split('.')[0]).GetExports()) {
+        var exports = game.LoadPackage(path.Split('.')[0]).GetExports().ToList();
+        if (!skyOnly && !startsOnly) ReadWires(exports);
+        foreach (var o in exports) {
             if (o.ExportType.Contains("TeamStart") && o.GetOrDefault<FPackageIndex?>(
                 "RootComponent")?.Load<USceneComponent>() is {} root) {
                 var mm = InWorld(root);
-                spawnPoints.Add((mm.Translation - new Vector3(0, 0, 98), MathF.Atan2(mm.M12, mm.M11), o.ExportType));
+                var role = o.GetOrDefault<FPackageIndex?>("RoleComponent")?.Load()?.GetOrDefault<FName>("TeamRole").Text ?? "";
+                spawnPoints.Add((mm.Translation - new Vector3(0, 0, 98), MathF.Atan2(mm.M12, mm.M11), role[(role.LastIndexOf(':') + 1)..]));
             }
             if (o.ExportType == "DirectionalLightComponent" && o.Outer?.Load()?.ExportType == "DirectionalLight"
                 && o is USceneComponent ls) {
@@ -331,7 +411,11 @@ sealed partial class Map(DefaultFileProvider game, string code) {
                 Log.Step("Reading the sun", $"direction {sun}, game intensity {o.GetOrDefault("Intensity", 0f)}");
             }
             if (startsOnly) continue;
-            if (!skyOnly) ReadSwitch(o);
+            if (!skyOnly) {
+                ReadSwitch(o);
+                ReadRope(o);
+                ReadPortal(o);
+            }
             if (o.ExportType == "ExponentialHeightFogComponent" && o is USceneComponent nv) {
                 var c1 = o.GetOrDefault("FogInscatteringLuminance", new FLinearColor(.447f, .638f, 1, 1));
                 var c2 = o.GetOrDefault("DirectionalInscatteringLuminance", new FLinearColor(.25f, .25f, .125f, 1));
@@ -372,9 +456,23 @@ sealed partial class Map(DefaultFileProvider game, string code) {
                 Ignore("invisible in the game");
                 continue;
             }
+            // what Omen sees of the ground when choosing where his ultimate goes: an actor of the level, that its logic finds by this tag
+            if (owner?.GetOrDefault<FName[]>("Tags", []).Any(t => t.Text == "NavMesh_Targeting") == true) {
+                Ignore("ground of the targeting view");
+                continue;
+            }
+            // Summit has a second outline of each bomb site, for the abilities that are aimed over the map
+            if (owner?.ExportType == "Bomb_Site_Outline_C" && c.GetOrDefault("bRenderInTargetViewMode", false)) {
+                Ignore("outline of the targeting view");
+                continue;
+            }
             // "Detail Quality" on Low draws neither the medium nor the high ones: grass, papers, flowers, smoke. They still collide.
             if (c.GetOrDefault<FName>("DetailMode").Text is {} detail && detail.Contains("::DM_") && !detail.EndsWith("DM_Low")) {
                 Ignore("not drawn on low detail");
+                continue;
+            }
+            if (StartsHidden(owner, c)) {
+                Ignore("hidden until its sequence plays");
                 continue;
             }
             if (o is USplineMeshComponent) {
@@ -410,7 +508,7 @@ sealed partial class Map(DefaultFileProvider game, string code) {
                 dec = [V4(lm!.ScaleVectors![0]), V4(lm.AddVectors![0]), V4(lm.ScaleVectors[1]), V4(lm.AddVectors[1])];
                 uvl = new((float)lm.CoordinateScale!.Value.X, (float)lm.CoordinateScale.Value.Y,
                     (float)lm.CoordinateBias!.Value.X, (float)lm.CoordinateBias.Value.Y);
-            } else Ignore("piece without baked lighting");
+            } else Ignore($"piece without baked lighting: {sm.Name}");
             if (c is UInstancedStaticMeshComponent ism) {
                 var pi = ready?.PerInstanceLightmapData ?? [];
                 var k = 0;
@@ -420,8 +518,12 @@ sealed partial class Map(DefaultFileProvider game, string code) {
                     k++;
                     pieces.Add(new Piece(mi, Matrix(inst.TransformData) * world, mats, color, tl, q, dec, ts, surfaces, PartOf(c)));
                 }
-            } else pieces.Add(new Piece(mi, world, mats, color, tl, uvl, dec, ts, surfaces, PartOf(c), ShowsLife(c)));
-            if (!skyOnly) SwitchPiece(c, pieces.Count - 1);
+            } else pieces.Add(new Piece(mi, world, mats, color, tl, uvl, dec, ts, surfaces, Of(c, out var life), life,
+                c.GetOrDefault<FStructFallback?>("CustomPrimitiveData")?.GetOrDefault<float[]>("Data", [])));
+            if (!skyOnly) {
+                SwitchPiece(c, pieces.Count - 1);
+                if (owner != null) pieceOfActor[$"{name}.{owner.Name}"] = pieces.Count - 1;
+            }
         }
         Log.Step("Reading the scenery", $"{name}: {pieces.Count - before}");
     }
@@ -456,6 +558,7 @@ sealed partial class Map(DefaultFileProvider game, string code) {
     }
 
     bool skyOnly;
+    List<SceneryProgram?> programs = [];
 
     // Only the sky and what is far away: clouds, islands and the sea. It is a map like the others, with nothing to touch.
     public void ConvertSky(string output) {
@@ -465,8 +568,9 @@ sealed partial class Map(DefaultFileProvider game, string code) {
 
     public void ConvertAsset(string output) {
         var levels = Levels();
-        if (!skyOnly && game.Files.ContainsKey($"ShooterGame/Content/Maps/{code}/{code}_TeamSpawnPoints.umap"))
-            ReadLevel($"/Game/Maps/{code}/{code}_TeamSpawnPoints", true);
+        if (!skyOnly)
+            foreach (var n in new[] { $"{code}_TeamSpawnPoints", $"{code}_Mode_TeamSpawnPoints" })
+                if (game.Files.ContainsKey($"ShooterGame/Content/Maps/{code}/{n}.umap")) ReadLevel($"/Game/Maps/{code}/{n}", true);
         foreach (var n in levels)
             foreach (var r in BuiltData(n)) {
                 foreach (var (g, d) in r.MeshBuildData ?? []) lights[g] = d;
@@ -481,7 +585,23 @@ sealed partial class Map(DefaultFileProvider game, string code) {
         Log.Step("Reading materials and textures", $"{materials.Count} materials");
         var reader = new Materials(game);
         var allReady = materials.ConvertAll(reader.Read);
-        foreach (var (m, n) in reader.Notices) ignored[m] = n;
+        foreach (var p in pieces)  // the picture of this water covers the whole model
+            foreach (var q in p.Materials.Select(i => allReady[i]).Where(m => m.Mode == Mode.Effect && (m.Options & 15) == 9)) {
+                var (lo, hi) = (meshes[p.Mesh].Pos.Aggregate(Vector3.Min), meshes[p.Mesh].Pos.Aggregate(Vector3.Max));
+                (q.X[0], q.X[1], q.X[2], q.X[3]) = (lo.X, lo.Y, hi.X - lo.X, hi.Y - lo.Y);
+            }
+        var painter = new SceneryPrograms(game, reader);
+        programs = allReady.ConvertAll(m => {
+            if (skyOnly || m.Mode is not (Mode.Opaque or Mode.Cutout or Mode.Transparent)) return null;
+            var p = painter.Read(m.Name);
+            if (m.Mode != Mode.Transparent) return p;
+            if (p?.Blend is not (2 or 3)) return null;
+            if (p.Blend == 3) m.Options |= 1 << 25;  // adds to what is behind it, and hides nothing
+            return p;
+        });
+        Log.Step("Programs of the game", $"{programs.Count(p => p != null)} of {allReady.Count(m => m.Mode is Mode.Opaque or Mode.Cutout)} solid materials, {programs.Where(p => p != null).Select(p => p!.Code).Distinct().Count()} different");
+        OwnPrograms(allReady);
+        foreach (var (m, n) in reader.Notices.Concat(painter.AllNotices)) ignored[m] = n;
         var pieceLight = pieces.ConvertAll(p => reader.Tex(p.Light));
         Log.Step("Light textures",
             $"{pieceLight.Where(i => i >= 0).Distinct().Count()} textures at {pieceLight.Count(i => i >= 0)} pieces");
@@ -489,11 +609,15 @@ sealed partial class Map(DefaultFileProvider game, string code) {
         Log.Step("Contact shadows",
             $"{pieceShadow.Where(i => i >= 0).Distinct().Count()} textures at {pieceShadow.Count(i => i >= 0)} pieces");
         Save(output, reader.Textures, allReady, pieceLight, pieceShadow);
-        if (!skyOnly) SaveAir(output);
+        if (!skyOnly) {
+            SaveAir(output);
+            SaveAmbience(output);
+        }
+        Log.Step("Steps", $"{steppedSurface.Count} triangles");
         Log.Step("Surfaces", string.Join(", ", collisionSurface.GroupBy(q => q).OrderByDescending(q => q.Count())
             .Select(q => $"{q.Key}: {q.Count()}")));
         Log.Step("Collision and spawns",
-            $"{collision.Count / 3} triangles, {playerOnly.Count / 3} for the player only, {bulletOnly.Count / 3} for bullets only, {fallZones.Count} fall zones, {spawnPoints.Count} spawn points ({string.Join(", ", spawnPoints.Select(i => i.Type).Distinct())}), {reader.Textures.Count} textures");
+            $"{collision.Count / 3} triangles, {playerOnly.Count / 3} for the player only, {bulletOnly.Count / 3} for bullets only, {fallZones.Count} fall zones, {spawnPoints.Count} spawn points ({string.Join(", ", spawnPoints.GroupBy(i => i.Type).Select(g => $"{g.Count()} {g.Key}"))}), {reader.Textures.Count} textures");
         foreach (var (m, n) in ignored) Log.Step("Left out", $"{m}: {n}");
         if (Environment.GetEnvironmentVariable("VAL_DEBUG") != null)
             foreach (var g in pieces.Where(p => p.Colors >= 0).SelectMany(p => p.Materials.Distinct().Select(m => (m, p)))
@@ -555,10 +679,10 @@ sealed partial class Map(DefaultFileProvider game, string code) {
         }
     }
 
-    // "TRMa"; sun; indirect light; fog; filtered reflection (128, 8 levels, 6 half precision RGBA faces); spawns; textures
+    // "TRMh"; sun; indirect light; fog; filtered reflection (128, 8 levels, 6 half precision RGBA faces); spawns; textures
     // (BC1/BC3/BC5 as in the game); materials; meshes (40-byte vertices, indices, sections); vertex colors; pieces (4x4 row
     // matrix, materials and the surface of each, colors and baked light); world collision triangles and the surface of each; the same for those that only
-    // block the player and for those that only block bullets; fall zone boxes; the parts that move or break (Map.Parts).
+    // block the player and for those that only block bullets; oriented fall zones; the parts that move or break (Map.Parts); the ropes (Map.Ropes); the portals (Map.Portals).
     void Save(string output, List<Texture> textures, List<Material> allReady, List<int> pieceLight, List<int> pieceShadow) {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(output))!);
         var tmp = output + ".parcial";
@@ -573,7 +697,7 @@ sealed partial class Map(DefaultFileProvider game, string code) {
                 w.Write(v.Y);
                 w.Write(v.Z);
             }
-            w.Write("TRMa"u8);
+            w.Write("TRMh"u8);
             V3(sun);
             V3(sunColor);
             V3(indirectLight);
@@ -583,14 +707,36 @@ sealed partial class Map(DefaultFileProvider game, string code) {
                 w.Write(q.Length);
                 foreach (var z in q) w.Write((Half)z);
             }
+            // the defenders first: whoever walks the map with no drill starts at the first one
             w.Write(spawnPoints.Count);
-            foreach (var i in spawnPoints) {
+            foreach (var i in spawnPoints.OrderBy(i => i.Type == "Defender" ? 0 : 1)) {
                 V3(i.Pos);
                 w.Write(i.Yaw);
             }
             WriteMaterials(w, textures, allReady);
             foreach (var m in allReady)
                 foreach (var q in m.X) w.Write(q);
+            var codes = programs.Where(p => p != null).Select(p => (p!.Code, p.More)).Distinct().ToList();
+            w.Write(codes.Count);
+            foreach (var (c, more) in codes) {
+                Text(c);
+                w.Write(more ? 1 : 0);
+            }
+            foreach (var p in programs) {
+                w.Write(p == null ? -1 : codes.IndexOf((p.Code, p.More)));
+                if (p == null) continue;
+                w.Write(p.Numbers.Length);
+                foreach (var q in p.Numbers) w.Write(q);
+                w.Write(p.Textures.Count);
+                foreach (var (t, _) in p.Textures) w.Write(t);
+                w.Write(p.Samplers.Count);
+                foreach (var s in p.Samplers) w.Write(s);
+                w.Write(p.Since);
+                w.Write(p.Lives.Length);
+                foreach (var l in p.Lives)
+                    foreach (var q in l) w.Write(q);
+            }
+            var wanted = pieces.Where(p => p.Materials.Any(m => programs[m]?.More == true)).Select(p => p.Mesh).ToHashSet();
             w.Write(meshes.Count);
             foreach (var m in meshes) {
                 Text(m.Name);
@@ -612,6 +758,12 @@ sealed partial class Map(DefaultFileProvider game, string code) {
                     w.Write(s.Total);
                 }
             }
+            foreach (var i in wanted.Where(i => meshes[i].More.Length > 0).Order()) {
+                w.Write(i);
+                foreach (var q in meshes[i].More)
+                    foreach (var z in (float[])[q.X, q.Y, q.Z, q.W]) w.Write(z);
+            }
+            w.Write(-1);
             w.Write(colors.Count);
             foreach (var q in colors) w.Write(q);
             w.Write(pieces.Count);
@@ -634,18 +786,23 @@ sealed partial class Map(DefaultFileProvider game, string code) {
                 }
             }
             foreach (var (l, p) in new[] { (collision, collisionSurface), (playerOnly, playerSurface),
-                (bulletOnly, bulletSurface) }) {
+                (bulletOnly, bulletSurface), (stepped, steppedSurface) }) {
                 if (p.Count != l.Count / 3) throw new InvalidDataException("surfaces and triangles do not match");
                 w.Write(l.Count / 3);
                 foreach (var v in l) V3(v);
                 w.Write(p.ToArray());
             }
             w.Write(fallZones.Count);
-            foreach (var (a, b) in fallZones) {
-                V3(a);
-                V3(b);
+            foreach (var (a0, a1, a2, off, minZ) in fallZones) {
+                V3(a0);
+                V3(a1);
+                V3(a2);
+                V3(off);
+                w.Write(minZ);
             }
             SaveParts(w);
+            SaveRopes(w);
+            SavePortals(w);
         }
         File.Move(tmp, output, true);
     }

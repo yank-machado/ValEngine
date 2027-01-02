@@ -6,6 +6,7 @@
 #include "game/drills/drill.h"
 #include "game/modes/scoreboard.h"
 #include "game/ui/chat_log.h"
+#include <functional>
 #include <map>
 #include <string>
 #include <utility>
@@ -25,6 +26,9 @@ public:
     // One line for each reading, from its start to how it ended.
     void readings(const Readings& all, double time);
     void skin(bool isReading, const GameReader& reader, const std::string& name, double time);
+    // The maps added in the main menu. title: the one being read, or empty; failure: why one could not be read, or empty.
+    void map(const std::string& title, const std::function<std::string(const std::string& title)>& failure, double time);
+    void stopMap(double time);  // before all of them are deleted
     void refresh(const std::string& news, int failures, const std::string& failure, double time);  // what an update changed
     void allSkins(const Progress& progress, int state, double time);  // state: 0 reading, 1 finished well
 
@@ -35,7 +39,8 @@ public:
     void stops(bool expected, double gap, const Vec3& at, double time);
 
     void drill(const std::string& title, int rank, int ammo, double time);
-    void round(const Drill& drill, const Scoreboard& board, double matchTime, double time);
+    // match: what a deathmatch is called; empty: a drill
+    void round(const Drill& drill, const Scoreboard& board, double matchTime, double time, const std::string& match = {});
     bool songEnds(bool ended) { return std::exchange(from_.songEnded, ended) != ended && ended; }
     void song(const std::string& title, int score, float accuracy, int bestCombo, int misses, double time);
     void death(const std::string& killer, const BotShot& shot, double time);

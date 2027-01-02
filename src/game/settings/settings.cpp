@@ -23,6 +23,7 @@ template <class F> static void fields(Settings& a, F f) {
     f("resolution_height", a.resolutionHeight, 0.f, 16384.f);
     f("true_stretch", a.trueStretch, 0.f, 1.f);
     f("render_scale", a.renderScale, 50.f, 200.f);
+    f("vsync", a.vsync, 0.f, 1.f);
     f("toggle_aim", a.toggleAim, 0.f, 1.f);
     f("toggle_scope", a.toggleScope, 0.f, 1.f);
     f("loop_kills", a.loopKills, 0.f, 1.f);
@@ -46,6 +47,7 @@ template <class F> static void fields(Settings& a, F f) {
     f("show_info", a.showInfo, 0.f, 1.f);
     f("bots_weapon", a.botsGun, -1.f, 19.f);
     f("bots_rank", a.botsRank, 0.f, 8.f);
+    f("deathmatch_goal", a.deathmatchGoal, 5.f, 100.f);
     f("drill_ammo", a.drillAmmo, 0.f, 2.f);
     f("bots_armor", a.botsArmor, 0.f, 1.f);
     f("bots_hitboxes", a.botsHitboxes, 0.f, 1.f);
@@ -69,7 +71,7 @@ template <class F> static void fields(Settings& a, F f) {
     f("horde_shoot", a.hordeShoot, 0.f, 1.f);
 }
 
-bool loadSettings(Settings& a, const std::string& file) {
+bool loadSettings(Settings& a, const std::filesystem::path& file) {
     std::ifstream in(file);
     if (!in) return false;
     std::string line;
@@ -79,6 +81,12 @@ bool loadSettings(Settings& a, const std::string& file) {
         const auto p = line.find('=');
         if (p == std::string::npos) continue;
         const std::string name = line.substr(0, p);
+        if (name == "language") {
+            // The earlier preview used 2 for an explicit choice of Simplified Chinese.
+            const auto value = line.substr(p + 1);
+            a.language = value == "2" ? Language::Chinese : languageFor(value);
+            continue;
+        }
         if (name == "crosshair") {
             std::string v = line.substr(p + 1);
             const auto t = v.find('\t');
@@ -116,9 +124,11 @@ bool loadSettings(Settings& a, const std::string& file) {
     return true;
 }
 
-bool saveSettings(const Settings& a, const std::string& file) {
-    const std::string fresh = file + ".tmp";
+bool saveSettings(const Settings& a, const std::filesystem::path& file) {
+    auto fresh = file;
+    fresh += ".tmp";
     std::ofstream out(fresh, std::ios::trunc);
+    out << "language=" << localeInfo(a.language).code << '\n';
     Settings copy = a;
     fields(copy, [&](const char* n, float& v, float, float) { out << n << '=' << v << '\n'; });
     for (size_t i = 0; i < kActionCount; i++)

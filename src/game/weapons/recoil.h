@@ -9,7 +9,7 @@
 // speed: fraction of the maximum with the weapon in hand; aiming: sight fully open; sight: 0 released to 1 aiming
 struct ShotState {
     float speed = 0;
-    bool onGround = true, crouched = false, aiming = false;
+    bool onGround = true, crouched = false, aiming = false, onRope = false;
     float sight = 0;
 };
 

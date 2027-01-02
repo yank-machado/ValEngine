@@ -304,6 +304,7 @@ public:
     // What is alive of the action has who turns it off: its endless particles stay until then.
     void keep(const std::string& action);
     void turnOff(const std::string& action);  // stops emitting; what is already in the air finishes
+    void turnOff(int rider);  // the same, for what was released with that number
     void destroy(const std::string& action) { std::erase_if(living_, [&](const Alive& v) { return v.place->action.starts_with(action); }); }
     bool has(const std::string& action) const;  // whether some effect of the action is still emitting
     void finishUp(const std::string& action);  // the animation ended by itself: what repeats endlessly stops; the rest runs to its end
@@ -383,6 +384,7 @@ private:
     float one(const FxCurve& c, float t, float lacking);
     Vec3 three(const FxCurve& c, float t, float lacking);
     void finish(Alive& v, bool all = false);
+    static void stop(Alive& v);
     void follow(float dt, int state);  // counts the time since each weapon state began and ended
     void drive(const FxModule& q, P1& p, bool born) const;
     void begin(const FxEmitter& e, Alive1& v, float extra);

@@ -46,15 +46,16 @@ namespace {
 
         BotRules botRules(const Settings& s, bool playerAlive) const override {
             BotRules r = rules_;
-            r.armor = s.botsArmor > 0;
-            r.shootBack = (horde_ ? s.hordeShoot : s.botsShoot) > 0 && playerAlive;
+            r.armor = s.botsArmor > 0 || r.everyone;
+            r.shootBack = r.everyone || ((horde_ ? s.hordeShoot : s.botsShoot) > 0 && playerAlive);
+            r.playerOut = r.everyone && !playerAlive;
             applyRank(r, int(s.botsRank));
             return r;
         }
 
         float lifeAfterKill(float life) const override { return heals_ ? kFullLife : life; }
-        bool endlessMagazine(const Settings& s) const override { return s.drillAmmo == 0; }
-        bool endlessReserve(const Settings& s) const override { return s.drillAmmo < 2; }
+        bool endlessMagazine(const Settings& s) const override { return s.drillAmmo == 0 && !rules_.everyone; }
+        bool endlessReserve(const Settings& s) const override { return s.drillAmmo < 2 && !rules_.everyone; }
     private:
         BotRules rules_;
         bool heals_, horde_;

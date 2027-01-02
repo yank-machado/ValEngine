@@ -18,6 +18,7 @@ public:
     const std::filesystem::path file;
     Rehearsal rehearsal;
     Vec3 eye;
+    const MapCpu* map = nullptr;
     bool failed = false;  // could not save
     std::optional<std::vector<BombSite>> sites;  // of this map, once they are known
     bool onSite(const Vec3& ground) const;

@@ -20,7 +20,7 @@ void App::pollSpike() {
 
 bool App::canDefuse() {
     const Spike* s = spikeHere();
-    return s && !s->ours() && s->state() == Spike::Planted && alive && player.onGround && !drill->holds() && s->reaches(player.pos);
+    return s && !ownMovement() && !s->ours() && s->state() == Spike::Planted && alive && player.onGround && !drill->holds() && s->reaches(player.pos);
 }
 
 // Before each step of the movement: whoever is defusing stays crouched where it is.

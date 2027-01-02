@@ -5,6 +5,7 @@
 #include <fstream>
 #include <sstream>
 #include <stdexcept>
+#include <utility>
 
 float curveValue(const Curve& c, float t, float lacking) {
     const size_t n = c.size() / 5;
@@ -72,7 +73,7 @@ WeaponStats WeaponStats::assemble(const Table& t) {
         e.recovery = curve(p + names::kStatReturn);
         e.descent = curve(p + names::kStatMovementDescent);
         e.descentSum = num(p + names::kStatMovementDescentSum, 0);
-        for (size_t i = 0; i < 4; i++) e.movement[i] = curve(p + names::kStatMovement + char('0' + i));
+        for (size_t i = 0; i < e.movement.size(); i++) e.movement[i] = curve(p + names::kStatMovement + char('0' + i));
         e.aError = fit(p + names::kStatError);
         e.aVertical = fit(p + "vertical");
         e.aLateral = fit(p + "lateral");
@@ -230,4 +231,35 @@ std::map<std::string, WeaponStats> readStats(const std::filesystem::path& file) 
     }
     for (const auto& [a, x] : t) r[a] = WeaponStats::assemble(x);
     return r;
+}
+
+std::map<std::string, float> plainStats(const WeaponStats& w) {
+    const auto at = [&](int region) { return w.shot.damage.at(0, region); };
+    return {{"body", at(0)}, {"head", at(1)}, {"leg", at(2)}, {"fire_rate", w.shot.fireRate}, {"pellets", float(w.shot.pellets)}, {"range", w.shot.range},
+        {"magazine", float(w.magazine)}, {"reserve", float(w.reserve)}, {"automatic", w.automatic ? 1.f : 0.f}, {"speed", w.speed}, {"equip", w.equip},
+        {"reload", w.reload.duration}, {"zoom", w.zoom.empty() ? 1.f : w.zoom[0].magnification}};
+}
+
+bool changesStat(const std::string& name) {
+    for (const char* n : {"body", "head", "leg", "fire_rate", "range", "magazine", "reserve", "automatic", "speed"})
+        if (name == n) return true;
+    return false;
+}
+
+void changeStats(WeaponStats& w, const std::map<std::string, float>& to) {
+    constexpr const char* kRegions[3] = {"body", "head", "leg"};
+    const float close = std::max(1e-3f, curveValue(w.shot.damage.distance, 0));
+    for (const auto& [name, v] : to) {
+        for (size_t r = 0; r < 3; r++)
+            if (name == kRegions[r]) {
+                const float now = std::clamp(v, 0.f, 10000.f) / close, was = std::exchange(w.shot.damage.regions[r], now);
+                w.alt.damage.regions[r] *= was > 0 ? now / was : 1;
+            }
+        if (name == "fire_rate") w.shot.fireRate = std::clamp(v, .1f, 60.f);
+        else if (name == "range") w.shot.range = std::clamp(v, 50.f, 100000.f);
+        else if (name == "magazine") w.magazine = int(std::clamp(v, 1.f, 999.f));
+        else if (name == "reserve") w.reserve = int(std::clamp(v, 0.f, 999.f));
+        else if (name == "automatic") w.automatic = v > 0;
+        else if (name == "speed") w.speed = std::clamp(v, .1f, 3.f);
+    }
 }

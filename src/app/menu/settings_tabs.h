@@ -9,7 +9,8 @@
 class SettingsTabs {
 public:
     SettingsTabs(MenuKit& kit, Settings& settings, const Renderer& renderer) : kit_(kit), settings_(settings), renderer_(renderer) {}
-    void general(const std::function<void()>& skullChanged);  // of the default kill banner, which has to be told
+    // skullChanged: of the default kill banner, which has to be told. notice: how the last import went, while it is news
+    void general(const std::function<void()>& skullChanged, const std::function<void()>& importValorant, const std::string& notice);
     void controls(int subpage);
     void video();
     // error: why there is no sound. sample: plays the one of a perfect hit, as it was just chosen

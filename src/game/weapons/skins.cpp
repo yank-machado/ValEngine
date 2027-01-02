@@ -1,4 +1,8 @@
 #include "game/weapons/skins.h"
+#include "game/ui/language.h"
+#include <algorithm>
+#include <sstream>
+#include <unordered_map>
 #include <cstring>
 #include <fstream>
 #include <utility>
@@ -23,6 +27,7 @@ GameReader::~GameReader() { stop(); }
 void GameReader::stop() {
     if (process_) {
         TerminateProcess(process_, 1);
+        WaitForSingleObject(process_, 2000);  // until then it holds its files
         CloseHandle(process_);
         process_ = nullptr;
     }
@@ -151,17 +156,128 @@ bool progress(const std::vector<std::string>& log, Progress& a) {
     return false;
 }
 
-std::vector<Skin> loadSkins(const fs::path& file) {
-    std::vector<Skin> r;
-    std::ifstream f(file.c_str());
-    for (std::string l; std::getline(f, l);) {
-        if (!l.empty() && l.back() == '\r') l.pop_back();
-        const size_t a = l.find('\t'), b = a == std::string::npos ? a : l.find('\t', a + 1);
-        if (b == std::string::npos) continue;
-        r.push_back({l.substr(0, a), l.substr(a + 1, b - a - 1), l.substr(b + 1)});
+namespace {
+    fs::path textFile(const fs::path& source) { return source.parent_path() / L"zh-CN" / source.filename(); }
+
+    // Keep multibyte UTF-8 intact. Pinyin and the source names only need ASCII case folding.
+    std::string compact(std::string_view text) {
+        std::string out;
+        for (unsigned char c : text) {
+            if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+            if (c >= 0x80 || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) out += char(c);
+        }
+        return out;
     }
-    return r;
+
+    void addTerms(Skin& skin, std::string_view words) {
+        while (!words.empty()) {
+            const auto space = words.find(' ');
+            skin.terms += '\n' + compact(words.substr(0, space));
+            if (space == words.npos) break;
+            words.remove_prefix(space + 1);
+        }
+    }
 }
+
+bool needsSkinText(const fs::path& file) {
+    std::error_code e;
+    const auto source = fs::last_write_time(file, e);
+    if (e) return false;
+    const auto labels = fs::last_write_time(textFile(file), e);
+    return e || labels != source;
+}
+
+std::vector<Skin> loadSkins(const fs::path& file) {
+    std::vector<Skin> skins;
+    std::ifstream f(file);
+    for (std::string line; std::getline(f, line);) {
+        const size_t a = line.find('\t'), b = a == line.npos ? a : line.find('\t', a + 1);
+        if (b == line.npos) continue;
+        auto& skin = skins.emplace_back();
+        skin.name = line.substr(0, a);
+        skin.color = line.substr(a + 1, b - a - 1);
+        skin.level = line.substr(b + 1);
+        skin.terms = compact(skin.name);
+    }
+    if (skins.empty() || needsSkinText(file)) return skins;
+
+    // The two files can have different orders. Join on the original chroma path, never on a translated name.
+    std::unordered_map<std::string_view, Skin*> byColor;
+    for (auto& skin : skins) byColor.emplace(skin.color, &skin);
+    std::ifstream localized(textFile(file));
+    for (std::string line; std::getline(localized, line);) {
+        std::istringstream row(line);
+        std::string color, name, variant, pinyin, tint, english;
+        if (!std::getline(row, color, '\t') || !std::getline(row, name, '\t') || name.empty()
+            || !std::getline(row, variant, '\t') || !std::getline(row, pinyin, '\t') || !std::getline(row, tint, '\t')) continue;
+        std::getline(row, english);
+        const auto found = byColor.find(color);
+        if (found == byColor.end()) continue;
+        Skin& skin = *found->second;
+        if (!english.empty()) {  // The base colour had no display name.
+            skin.name = english;
+            skin.terms += '\n' + compact(english);
+        }
+        skin.chinese = std::move(name);
+        skin.variant = std::move(variant);
+        skin.terms += '\n' + compact(skin.chinese) + '\n' + compact(skin.variant);
+        addTerms(skin, pinyin);
+        addTerms(skin, tint);
+    }
+    return skins;
+}
+
+std::string_view Skin::family() const {
+    return std::string_view(name).substr(0, name.find(" (Variant"));
+}
+
+std::string_view Skin::title() const {
+    return inChinese() && !chinese.empty() ? std::string_view(chinese) : family();
+}
+
+std::string_view Skin::variantName() const {
+    if (inChinese() && !chinese.empty() && !variant.empty()) return variant;
+    const auto pos = name.find(" (Variant");
+    if (pos == name.npos || !name.ends_with(')')) return {};
+    return std::string_view(name).substr(pos + 2, name.size() - pos - 3);
+}
+
+std::string Skin::displayName() const {
+    if (!inChinese() || chinese.empty()) return name;
+    const auto v = variantName();
+    return v.empty() ? chinese : chinese + "（" + std::string(v) + "）";
+}
+
+SkinQuery::SkinQuery(std::string_view input) {
+    // Space-separated words must match the same look. Keep comma alternatives and minus exclusions.
+    while (!input.empty()) {
+        const size_t comma = input.find(',');
+        auto words = input.substr(0, comma);
+        std::vector<Term> terms;
+        while (!words.empty()) {
+            const size_t space = words.find_first_of(" \t");
+            const auto word = words.substr(0, space);
+            auto term = compact(word);
+            if (!term.empty()) terms.push_back({std::move(term), word.starts_with('-')});
+            if (space == words.npos) break;
+            words.remove_prefix(space + 1);
+        }
+        if (!terms.empty()) alternatives_.push_back(std::move(terms));
+        if (comma == input.npos) break;
+        input.remove_prefix(comma + 1);
+    }
+}
+
+bool SkinQuery::matches(const Skin* skin) const {
+    if (alternatives_.empty()) return true;
+    const std::string_view terms = skin ? std::string_view(skin->terms) : "standard\n标准\n默认\n原皮\nbiaozhun\nbz";
+    return std::any_of(alternatives_.begin(), alternatives_.end(), [&](const auto& group) {
+        return std::all_of(group.begin(), group.end(), [&](const Term& term) {
+            return (terms.find(term.text) != terms.npos) != term.exclude;
+        });
+    });
+}
+
 
 std::pair<int, int> deleteSkins(const fs::path& cache) {
     std::vector<fs::path> files;

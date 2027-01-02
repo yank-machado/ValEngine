@@ -205,9 +205,16 @@ sealed partial class Weapon {
                     part.Newer($"{group}.{name}", file, "", [0, 0, 0], [0, 0, 0, 1], [1, 1, 1], 0, 0);
                 } else Log.Step("Notice", $"hit without effect: {group}.{swing}");
         // what breaks in the maps, by the name of its particles (Map.Parts)
-        foreach (var name in new[] { "P_Ascent_BreakableGlass", "Temp_MetalPanel_Destroy_VFX", "Temp_WoodPanel_Destroy_VFX", "MetalRollPanel_Destroy_VFX",
-            "Amb_DestroyedSwitch_VFX_Burst", "Amb_DestroyedSwitch_VFX_Loop" })
-            part.Newer("part." + name, "/Game/VFX/ParticleSystems/" + name, "", [0, 0, 0], [0, 0, 0, 1], [1, 1, 1], 0, 0);
+        foreach (var file in (string[])["VFX/ParticleSystems/P_Ascent_BreakableGlass", "VFX/ParticleSystems/Temp_MetalPanel_Destroy_VFX",
+            "VFX/ParticleSystems/Temp_WoodPanel_Destroy_VFX", "VFX/ParticleSystems/MetalRollPanel_Destroy_VFX", "VFX/ParticleSystems/Lotus_Door_Destroy_VFX",
+            "Environment/Triad/VFX/BreakableDoor/P_Triad_BreakablePlate", "VFX/ParticleSystems/Amb_DestroyedSwitch_VFX_Burst",
+            "VFX/ParticleSystems/Amb_DestroyedSwitch_VFX_Loop",
+            // the portals (Map.Portals)
+            "Equippables/Guns/Shotguns/PumpShotgun/Raygun/VFX/AirBurst_Ray_1P_VFX",
+            .. new[] { "Teleporter", "Teleporter_Edge", "Teleporter_Activate", "Receiver/PS_ReceiverRoom" }.SelectMany(s => new[] { s, s switch {
+                "Teleporter_Edge" => "Teleporter_Red_Edge", "Teleporter_Activate" => "Teleporter_Red_Activate", _ => s + "_Red" } })
+                .Concat(["Receiver/PS_ReceiverPlayer_3P", "Receiver/PS_ReceiverPlayer_Red_3P", "Receiver/PS_Receiver_Projectile_Red"]).Select(s => "Environment/Duality/VFX/Teleporter/" + s)])
+            part.Newer("part." + Path.GetFileName(file), "/Game/" + file, "", [0, 0, 0], [0, 0, 0, 1], [1, 1, 1], 0, 0);
         var ofSkins = SkinImpacts(part);
         w.Write(0);
         part.Write(w, Text, OfParticle, WriteMesh);

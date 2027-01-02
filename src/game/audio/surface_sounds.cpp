@@ -127,6 +127,10 @@ std::unique_ptr<SurfaceSounds::Event> SurfaceSounds::read(const std::filesystem:
     }
     for (int w : which)
         if (w < -1 || w >= int(e->sounds.size())) return std::make_unique<Event>();
+    // the impacts of bullets: 25 at once in the game, fewer on metal and on snow
+    if (file.stem().string().find("Bullet_Impact") != std::string::npos)
+        for (size_t s = 0; s < which.size(); s++)
+            if (which[s] >= 0) e->sounds[size_t(which[s])].most = s == 5 ? 6 : s == 10 ? 8 : 25;
     e->which = std::move(which);
     return e;
 } catch (const std::exception&) {

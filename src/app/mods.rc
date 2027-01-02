@@ -1,0 +1,4 @@
+// The mod one begins from, and how they are made. The files are the ones of the repository.
+MODS_EN RCDATA "../../docs/MODS.md"
+MOD_EXAMPLE RCDATA "../../mods/example/mod.txt"
+LUA_EXAMPLE RCDATA "../../mods/example/main.lua"

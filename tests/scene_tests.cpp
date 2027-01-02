@@ -1,4 +1,3 @@
-#include "engine/assets/puddles.h"
 #include "engine/render/occlusion.h"
 #include <cmath>
 #include <cstdio>
@@ -16,7 +15,7 @@ static std::vector<Vec3> sheet(const TurnedBox& b) {
     std::vector<Vec3> r;
     const Vec3 a = b.center - b.half[1] - b.half[2], c = b.center + b.half[1] - b.half[2], d = b.center + b.half[1] + b.half[2],
         e = b.center - b.half[1] + b.half[2];
-    for (const Vec3& p : {a, c, d, a, d, e}) r.push_back(p);
+    for (const Vec3& p : {a, c, d, a, d, e, a, d, c, a, e, d}) r.push_back(p);  // from both sides
     return r;
 }
 
@@ -82,34 +81,22 @@ int main() {
     verifies("hidden among the walls", float(hidden), 3000, 12000);
     // the only ones: seen through a slit thinner than one point of the small image
     verifies("hidden, but a clear ray reaches it", float(wrong), 0, 2);
-
-    // a puddle whose image has water only on its left half, and a ground that is no water
-    MapCpu m;
-    TextureCpu image{87, 1, 8, 8, {std::vector<unsigned char>(8 * 8 * 4)}};
-    for (int k = 0; k < 64; k++) image.mips[0][size_t(k) * 4 + 3] = k % 8 < 4 ? 255 : 0;
-    m.textures = {image};
-    m.materials = {{"puddle", 3, 0, -1, -1, {1, 1, 1}, -1, -1, -1, 0, {1, 1, 1}, {}, 10, 0},
-        {"ground", 1, -1, -1, -1, {1, 1, 1}, -1, -1, -1, 0, {1, 1, 1}, {}, 10, 0}};
-    MeshCpu square;
-    for (int k = 0; k < 4; k++)
-        square.v.push_back({{k & 1 ? 100.f : 0.f, k & 2 ? 100.f : 0.f, 0}, {0, 0, 1}, k & 1 ? 1.f : 0.f, k & 2 ? 1.f : 0.f, 0, 0});
-    square.i = {0, 2, 1, 1, 2, 3};
-    square.s = {{0, 0, 6}};
-    m.meshes = {square};
-    PieceCpu p{0, {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}, {0}, {4}, -1, -1, -1, {}};
-    m.pieces.push_back(p);
-    p.m[12] = 1000;
-    p.materials = {1};
-    p.surfaces = {1};
-    m.pieces.push_back(p);
-    const World wet = findPuddles(m);
+    // steps: a floor that has no type gives way to the one under it, and is the default one when there is none
+    World steps;
+    const auto floor = [&](float x, float z, int surface) { steps.add({x, 0, z}, {x, 100, z}, {x + 100, 0, z}, 0, surface); };
+    floor(0, 0, 5);
+    floor(200, 0, 5);
+    floor(200, 4, World::kUntyped);
+    floor(400, 0, World::kUntyped);
+    steps.prepare();
     const auto under = [&](float x) {
-        const RayHit h = wet.raycast({x, 50, 20}, {x, 50, -60});
+        const RayHit h = steps.stepUnder({x, 20, 20}, {x, 20, -120}, 10);
         return h.found ? float(h.surface) : -1.f;
     };
-    verifies("on the water of a puddle", under(25), 4, 4);
-    verifies("on its clear border", under(75), -1, -1);
-    verifies("on a ground that is no water", under(1050), -1, -1);
+    verifies("a step on metal", under(20), 5, 5);
+    verifies("on a floor with no type over metal", under(220), 5, 5);
+    verifies("on a floor with no type alone", under(420), 10, 10);
+    verifies("on nothing", under(620), -1, -1);
     std::printf(failures ? "%d FAILURES\n" : "all good\n", failures);
     return failures != 0;
 }

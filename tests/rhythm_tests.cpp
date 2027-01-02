@@ -117,6 +117,10 @@ int main() {
         && r.orbs.size() == 2 && r.orbs[0].x == 1 && r.orbs[1].hold == 700);
     writes("VALBEAT1\nvideo C:\\V\xED" "deo.mp4\n");
     verifies("another text encoding is an error, not a crash", !loadBeatmap(file, r, e) && !e.empty());
+    for (const char* away : {"\\\\val.invalid\\songs\\clip.mp4", "//val.invalid/songs/clip.mp4", "\\\\?\\UNC\\val.invalid\\songs\\clip.mp4", "\\\\.\\pipe\\clip.mp4"}) {
+        writes((std::string("VALBEAT1\nvideo ") + away + "\n").c_str());
+        verifies("a video of another computer is only looked for beside the beatmap", loadBeatmap(file, r, e) && r.video == folder / "clip.mp4");
+    }
     std::filesystem::remove_all(folder);
     verifies("refuses another file", !loadBeatmap(file, r, e) && !e.empty());
 

@@ -1,5 +1,6 @@
 // What is drawn over the image while playing: crosshair, HUD of the game, bots' hitboxes and scoreboard. The look is in hud_style.h.
 #include "app/app.h"
+#include "game/ui/language.h"
 #include "app/crosshair_view.h"
 #include "app/hud_style.h"
 #include <algorithm>
@@ -23,10 +24,11 @@ void App::drawHud() {
         }
         return;
     }
-    if (settings.showCrosshair > 0 && !bots.fallen) hudCrosshair();
-    if (settings.showHud <= 0) {
+    if (settings.showCrosshair > 0 && !bots.fallen && !mods.grabs && !mods.view && !(mods.rules[RuleNoCrosshair] > 0)) hudCrosshair();
+    if (settings.showHud <= 0 || mods.rules[RuleNoHud] > 0) {
         if (gameHud.art.ready()) {
             gameHud.begin(screenSize(), time);
+            if (settings.showHud > 0) drawMods();
             hudChat();
         }
         return;
@@ -42,6 +44,7 @@ void App::drawHud() {
         gameHud.drawVersion(options.version);
         hudChat();
         if (valid[ActScoreboard]) hudBoard();
+        drawMods();
     }
     if (botsActive() && settings.botsHitboxes > 0) hudHitboxes();
     if (settings.showHud > 0 && settings.showInfo > 0) hudInfo();
@@ -81,14 +84,14 @@ void App::hudCrosshair() {
 
 std::string App::nameOf(const std::string& file) const {
     for (const Agent& a : agents)
-        if (a.file == file) return a.name;
+        if (a.file == file) return tr(a.name);
     return file;
 }
 
 GameHud::Fighter App::fighter(int agent) const {
-    if (agent < 0) return {"Me", agentInUse, true};
+    if (agent < 0) return {tr("Me"), agentInUse, true};
     const AgentBody* a = botRenderer.agents.at(agent);
-    return a ? GameHud::Fighter{nameOf(a->file), a->file} : GameHud::Fighter{"Bot", ""};
+    return a ? GameHud::Fighter{nameOf(a->file), a->file} : GameHud::Fighter{tr("Bot"), ""};
 }
 
 Vitals App::lifeAndArmor() const { return vitalsOf(life, mended); }
@@ -106,19 +109,14 @@ void App::hudGame() {
     if (alive) hudAbilities();
     if (alive && abilityInHand() && abilities->ammo >= 0) gameHud.drawAmmo(abilities->killer(abilities->counts), abilities->ammo, abilities->magazine, -1, false);
     std::array<GameHud::Item, 3> items;
-    const auto capitals = [](std::string t) {
-        for (char& c : t) c = char(std::toupper(static_cast<unsigned char>(c)));
-        return t;
-    };
     for (size_t k = 0; k < items.size(); k++) {
         const std::string name = k < 2 ? loadout[k] : kKnife;
         const auto& keys = settings.keys.t[size_t(ActPrimary) + k];
         const Skin* skin = skinInUse[name].empty() ? nullptr : findSkin(name, skinInUse[name]);
-        items[k] = {name, k < 2 ? capitals(name) : "MELEE", skin ? capitals(skin->name) : "", keyName(keys[0] ? keys[0] : keys[1])};
+        items[k] = {name, k < 2 ? upperCase(tr(name)) : tr("MELEE"), skin ? upperCase(skin->displayName()) : "", tr(keyName(keys[0] ? keys[0] : keys[1]))};
     }
     gameHud.drawInventory(items, hand);
-    const auto& use = settings.keys.t[ActUse];
-    parts.draw(gameHud, player, camera.eye, alive, viewCamera(), use[0] ? use[0] : use[1]);
+    hudUse();
     hudSpike();
     gameHud.drawKills();
 }
@@ -161,6 +159,7 @@ void App::hudHitboxes() {
 
 // The score of each mode: kills against deaths, kills against who got to the center, or the combo against the misses.
 void App::hudTop() {
+    if (deathmatch()) return hudDeathmatch();
     GameHud::Top top;
     if (alive) top.mine.alive = {agentInUse};
     top.life = lifeAndArmor().health / 100;
@@ -193,35 +192,36 @@ void App::hudTop() {
     gameHud.drawTop(top);
     if (!drill) return;
     if (const Drill::News news = drill->news(); !news.text.empty())
-        gameHud.drawOutcome({news.text, news.with, news.good, news.since, news.left});
+        gameHud.drawOutcome({tr(news.text), news.with, news.good, news.since, news.left});
 }
 
 void App::hudBoard() {
+    if (deathmatch()) return boardDeathmatch();
     const auto percent = [](int part, int all) { return std::to_string(all ? 100 * part / all : 0) + "%"; };
     const auto text = [](int n) { return std::to_string(n); };
-    GameHud::Board board{agentInUse, nameOf(agentInUse), level.name.empty() ? "" : "[ " + textOf(level.name) + " ]", alive, {}};
+    GameHud::Board board{agentInUse, nameOf(agentInUse), level.name.empty() ? "" : "[ " + (inEnglish() ? mapName(level.name) : levelTitle()) + " ]", alive, {}};
     const Scoreboard& s = scoreboard;
     if (rhythm) {
         const RhythmStage::Standing r = rhythm->standing();
         char accuracy[16];
         std::snprintf(accuracy, sizeof accuracy, "%.1f%%", r.accuracy * 100);
         if (!r.title.empty()) board.place = r.title;
-        board.columns = {{"SCORE", 0, {text(r.score)}}, {"ACCURACY", 0, {accuracy}}, {"COMBO", 0, {text(r.combo)}},
-            {"BEST", 0, {text(r.bestCombo)}}, {"PERFECT", 0, {text(r.perfects)}}, {"OK", 0, {text(r.oks)}}, {"MISS", 0, {text(r.misses)}}};
+        board.columns = {{tr("SCORE"), 0, {text(r.score)}}, {tr("ACCURACY"), 0, {accuracy}}, {tr("COMBO"), 0, {text(r.combo)}},
+            {tr("BEST"), 0, {text(r.bestCombo)}}, {tr("PERFECT"), 0, {text(r.perfects)}}, {tr("OK"), 0, {text(r.oks)}}, {tr("MISS"), 0, {text(r.misses)}}};
     } else if (drill) {
         board.place = drillTitle;
-        board.columns = {{"KILLS", 0, {text(s.kills)}}, {"DEATHS", 0, {text(deaths)}}, {"ACCURACY", 0, {percent(s.hits, s.shots)}},
-            {"HS %", 0, {percent(s.head, s.hits)}},
+        board.columns = {{tr("KILLS"), 0, {text(s.kills)}}, {tr("DEATHS"), 0, {text(deaths)}}, {tr("ACCURACY"), 0, {percent(s.hits, s.shots)}},
+            {tr("HS %"), 0, {percent(s.head, s.hits)}},
             {"REACTION", 0, {s.reactions.empty() ? "-" : text(int(std::lround(middleOf(s.reactions) * 1000))) + " ms"}}};
         for (const auto& [name, value] : drill->columns()) board.columns.push_back({name, 0, {value}});
     } else {
         // nobody plays from afar: the ping never changes
-        board.columns = {{"ULTIMATE", 144, {abilities ? text(abilities->ultimate.now) + " / " + text(abilities->ultimate.most) : "0 / 7"}}, {"KDA", 144, {text(s.kills), text(deaths), "0"}},
-            {"LOADOUT", 180, {}, loadout[0].empty() ? loadout[1] : loadout[0]}, {"PING", 66, {"0"}}};
+        board.columns = {{tr("ULTIMATE"), 144, {abilities ? text(abilities->ultimate.now) + " / " + text(abilities->ultimate.most) : "0 / 7"}}, {"KDA", 144, {text(s.kills), text(deaths), "0"}},
+            {tr("LOADOUT"), 180, {}, loadout[0].empty() ? loadout[1] : loadout[0]}, {tr("PING"), 66, {"0"}}};
     }
     for (GameHud::Column& c : board.columns)
         if (c.width == 0) c.width = GameHud::Board::kColumns / float(board.columns.size());
-    gameHud.drawBoard(board);
+    gameHud.drawBoard({board});
 }
 
 void App::hudInfo() {
@@ -233,9 +233,9 @@ void App::hudInfo() {
         std::snprintf(b, sizeof b, "%.1fms", v);
         return std::string(b);
     };
-    std::vector<std::pair<std::string, std::string>> stats{{"Client FPS", whole(averageFps)}, {"1% Low", whole(worstFps)},
-        {"CPU (Game) Time", ms(cost.game)}, {"CPU (Render) Time", ms(cost.render)}, {"GPU Render Time", ms(cost.gpu)},
-        {"Used Physical Memory", whole(memoryMb) + "MB"}, {"Speed", whole(horizontalSpeed(player))}};
-    if (updateReady()) stats.push_back({"New version", "Esc"});
+    std::vector<std::pair<std::string, std::string>> stats{{tr("Client FPS"), whole(averageFps)}, {tr("1% Low"), whole(worstFps)},
+        {tr("CPU (Game) Time"), ms(cost.game)}, {tr("CPU (Render) Time"), ms(cost.render)}, {tr("GPU Render Time"), ms(cost.gpu)},
+        {tr("Used Physical Memory"), whole(memoryMb) + "MB"}, {tr("Speed"), whole(horizontalSpeed(player))}};
+    if (updateReady()) stats.push_back({tr("New version"), "Esc"});
     gameHud.drawStats(stats);
 }

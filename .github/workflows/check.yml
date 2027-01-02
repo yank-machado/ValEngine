@@ -16,6 +16,9 @@ jobs:
       - name: What a change of the extractor affects
         shell: powershell
         run: tools/affected.ps1
+      - name: What is left to translate
+        shell: powershell
+        run: tools/translations.ps1
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x

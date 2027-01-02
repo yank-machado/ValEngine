@@ -11,7 +11,8 @@ struct TurnedBox { Vec3 center, half[3]; };
 
 class Occlusion {
 public:
-    // The solid triangles of one piece, three corners each. Call it once for each piece, in order, even with nothing.
+    // The solid triangles of one piece, three corners each, turned as the ones of the map: who sees the back
+    // of one sees through it. Call it once for each piece, in order, even with nothing.
     void addPiece(const std::vector<Vec3>& corners);
     // boxes: of each piece. shown: 1 for the pieces inside the view, and it leaves 0 for the hidden ones. width: of the real image
     void hide(const float vp[16], const Vec3& eye, float width, const std::vector<TurnedBox>& boxes, std::vector<char>& shown);

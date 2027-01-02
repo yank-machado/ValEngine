@@ -82,6 +82,12 @@ void Awareness::shot(const Vec3& eyes) {
 
 void Awareness::defuse(const Vec3& spike) { happened(Defuse, spike, 6100); }  // FogOfWarAudibleDistance
 
+void Awareness::noise(const Vec3& at) {
+    constexpr float kReach = 2200;  // cm, as the steps
+    if (nearest_ >= kReach) return;
+    happened(Steps, at, kReach);
+}
+
 // Whoever killed it had it in sight. The shot says from where; without one, it was a knife.
 void Awareness::death(const Vec3& feet) {
     happened(Death, now_ - shotAt_ < .3f ? shotFrom_ : feet, 1e9f);
@@ -131,6 +137,10 @@ void Awareness::spread() {
             const float then = all_[i].from + flat(ways_->at(k), ways_->at(all_[i].point)) / kSpeed;
             if (then <= now_) add(k, then);
         }
+    if (ways_->linked())
+        for (size_t i = 0; i < now && all_.size() < kMost; i++)
+            for (const Ways::Link& l : ways_->links(all_[i].point))
+                if (const float then = all_[i].from + l.cost / kSpeed; then <= now_) add(l.to, then);
 }
 
 int Awareness::expected(int before) const {

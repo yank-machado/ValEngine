@@ -1,8 +1,9 @@
 // Fixed step player movement. Unit: 1 uu = 1 cm, Z up.
 // Independent of window, video and FPS.
 #pragma once
-#include "engine/physics/collision.h"
+#include "engine/physics/rope.h"
 #include <array>
+#include <optional>
 
 struct MovementSettings {
     float maxSpeed = 675, acceleration = 3675, friction = 4.75f, minFriction = 900, braking = 3000;
@@ -20,12 +21,13 @@ struct MovementSettings {
 
 struct Command {
     float forward = 0, side = 0;  // -1 to 1
-    float yaw = 0;  // radians
+    float yaw = 0, pitch = 0;  // radians
     bool jump = false, crouch = false, walk = false;
     bool jumpHeld = false;
     // of the abilities: added to the speed after everything else (uu/s2), and times the gravity, the most speed and how soon it is reached
     Vec3 force;
     float gravity = 1, top = 1, quick = 1;
+    std::optional<Vec3> to;  // of a bot: the next place on its way
 };
 
 // What a bullet that hits does to the speed. Each kind has its own strength and time; with several at once the slowest wins.
@@ -42,6 +44,10 @@ struct Player {
     float peakFeet = -1e30f;  // greatest feet height since leaving the ground
     float tLanded = 9, landingForce = 0;  // seconds since landing
     Vec3 wall;  // speed that the wall touched in this step took; zero without one
+    const Rope* rope = nullptr;  // the one in the hands
+    float tRope = 0, tOffRope = 9;  // seconds on it and without one
+    float ropeSpeed = 0;  // wanted, along it
+    bool mayJumpOff = false;  // the jump key was up since holding it
     std::array<float, 3> tTagged{9, 9, 9};  // seconds since the last hit of each kind of Tag
     void tag(Tag t) { tTagged[size_t(t)] = 0; }
 };
@@ -58,5 +64,9 @@ float horizontalSpeed(const Player& j);
 float landingSlowdown(float t);  // fraction of the speed, t in seconds after landing
 float tagSlowdown(Tag tag, float t);  // same, after being hit
 float tagged(const Player& j);  // from 0 to 1, how much of the speed the hits are taking now
+bool reaches(const Player& j, const Rope& r);  // can hold it from there
+void holdRope(Player& j, const Rope& r);
+bool mayLetGo(const Player& j);  // with the use key
+void letGo(Player& j);
 void stepMovement(Player& j, const Command& c, const MovementSettings& a, const World& world, float dt = kStep,
     const std::vector<OtherBody>* bodies = nullptr);

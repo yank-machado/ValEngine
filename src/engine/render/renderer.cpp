@@ -454,9 +454,9 @@ void Renderer::toWindow() {
     ctx_->PSSetShaderResources(0, 1, &nothing);
 }
 
-bool Renderer::present() {
+bool Renderer::present(bool vsync) {
     toWindow();
-    return !failed(sc_->Present(0, tearing_ ? DXGI_PRESENT_ALLOW_TEARING : 0), "Present");
+    return !failed(sc_->Present(vsync ? 1 : 0, (!vsync && tearing_) ? DXGI_PRESENT_ALLOW_TEARING : 0), "Present");
 }
 
 bool Renderer::saveBmp(const std::wstring& file) {

@@ -305,7 +305,7 @@ float Weapon::turnsOff(int type) const {
     const float x = from && until ? from->valid + (until->valid - from->valid) * (t - from->t) / std::max(1e-4f,
         until->t - from->t) : float((from ? from : until)->valid);
     // the curve weighs as much as its montage: it fades with it, and the sway does not come back all at once when the action ends
-    const float leaves = a->loop >= 0 ? 1.f : std::clamp((a->dur - t) / std::max(a->exits, .08f), 0.f, 1.f);
+    const float leaves = a->left(t, .08f);
     return std::clamp(x / 1000 * std::min(std::clamp(tAction_ / .08f, 0.f, 1.f), leaves), 0.f, 1.f);
 }
 
@@ -637,8 +637,7 @@ std::vector<Bone> Weapon::core(int im, bool noShot, const Anim*& shot) const {
     // weapon and let go all at once when it ended.
     const bool holds = reloading() && (reload().perBullet ? phase_ < 2 : tAction_ < reload().intro + reload().duration);
     if (const Anim* a = action_.empty() ? nullptr : anim(action_, im); a && !a->additive) {
-        const float ta = inLoop(*a, time(*a)), exits = a->loop >= 0 ? 1.f : std::clamp((a->dur - ta) / std::max(a->exits, .05f),
-            0.f, 1.f), k = std::min(a->enters <= 0 || phase_ > 0 || splice_[im].fades() ? 1.f : std::clamp(tAction_ / a->enters, 0.f, 1.f), exits)
+        const float ta = inLoop(*a, time(*a)), exits = a->left(ta, .05f), k = std::min(a->enters <= 0 || phase_ > 0 || splice_[im].fades() ? 1.f : std::clamp(tAction_ / a->enters, 0.f, 1.f), exits)
             * (holds ? 1.f : 1 - mv);
         if (!im) join(sample(*a, ta, false), k);
         else if (k > 0) {

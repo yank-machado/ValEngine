@@ -47,9 +47,9 @@ inline void readMaterials(FileReader& l, std::vector<TextureCpu>& ts, std::vecto
             l.copy(t.mips[k].data(), t.mips[k].size());
             // 110: cube, six faces
             const size_t w = size_t(std::max(1, t.w >> k) + 3) / 4, h = size_t(std::max(1, t.h >> k) + 3) / 4,
-                point = t.format == 61 ? 1 : t.format == 87 ? 4 : t.format == 10 ? 8 : t.format == 110 ? 48 : 0;
+                point = t.format == 61 ? 1 : t.format == 87 ? 4 : t.format == 10 ? 8 : t.format == 110 ? 48 : 0;  // 106: also a cube
             if (t.w <= 0 || t.h <= 0 || t.mips[k].size() < (point ? size_t(std::max(1, t.w >> k)) * size_t(std::max(1, t.h >> k))
-                * point : w * h * (t.format == 1 || t.format == 4 ? 8 : 16)))
+                * point : w * h * (t.format == 1 || t.format == 4 ? 8 : t.format == 106 ? 96 : 16)))
                 throw std::runtime_error("invalid texture");
         }
     }

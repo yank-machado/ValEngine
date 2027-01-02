@@ -156,7 +156,8 @@ std::shared_ptr<Weapon::Package> Weapon::read(ID3D11Device* d, const std::wstrin
             v.type = l.one<int>();
             v.valid = l.one<int>();
             v.end = l.one<int>();
-            a.banners.push_back(v);
+            if (v.type == 13) a.leaves = float(v.valid) / 1000;
+            else a.banners.push_back(v);
         }
         for (size_t k = l.count(8); k--;) {
             const float t = l.one<float>();
@@ -268,6 +269,11 @@ std::shared_ptr<Weapon::Package> Weapon::read(ID3D11Device* d, const std::wstrin
                 continue;
             }
             e.m = readModel(l, d, q0.mat.size());
+            if (e.point.starts_with(names::kOptionPrefix)) {
+                if (sscanf_s(e.point.c_str() + std::strlen(names::kOptionPrefix), "%d/%d", &e.option, &e.options) != 2 || e.options < 1)
+                    throw std::runtime_error("piece with a wrong option");
+                e.point.erase(0, e.point.rfind('>') + 1);
+            }
             if (e.point.starts_with(names::kCharacterPrefix)) {
                 e.action = e.point.substr(11);
                 e.point = "Root";

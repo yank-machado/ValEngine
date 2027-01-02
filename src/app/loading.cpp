@@ -1,5 +1,6 @@
 // What is seen while a place opens, with the layout of the game's own (MapIntroV3): its picture, its name and what will be played there.
 #include "app/app.h"
+#include "game/ui/language.h"
 #include <imgui_impl_dx11.h>
 #include <algorithm>
 #include <cctype>
@@ -8,10 +9,6 @@
 #include <utility>
 
 namespace {
-    std::string upper(std::string t) {
-        for (char& c : t) c = char(std::toupper(static_cast<unsigned char>(c)));
-        return t;
-    }
 }
 
 // done: how much of it is ready, from 0 to 1
@@ -30,15 +27,16 @@ void App::loadingPicture(float done, float alpha) {
 
     std::string title = "VALENGINE", what;
     if (!level.isMenu) {
-        title = level.hasMap || !level.file.empty() ? mapTitle(level.name) : upper(textOf(level.name));
+        title = level.hasMap || !level.file.empty() ? mapTitle(level.name) : upperCase(textOf(level.name));
         if (level.isSkinsRange) title = "SKINS RANGE";
         DrillPlan plan;
         if (!options.drill.empty() && loadPlan(plan, options.drill)) what = plan.fullTitle();
         if (options.horde) what = "Horde";
-        what = upper(what);
+        if (options.deathmatch) what = tr("Deathmatch");
+        what = upperCase(what);
     }
     const HudColor cream = MenuKit::cream(.95f * alpha), pale = HudColor{1, 1, 1, .75f * alpha}, faint = HudColor{1, 1, 1, .5f * alpha};
-    art.text(HudArt::Title, 120, {69, 36}, title, cream);
+    art.text(HudArt::Title, 120, {69, 36}, tr(title), cream);
     float y = 212;
     if (!what.empty()) {
         art.text(HudArt::Medium, 15, {76, y}, what, pale, {0, 0, 0, 0}, 1, 4);
@@ -49,7 +47,7 @@ void App::loadingPicture(float done, float alpha) {
     art.rect({76, y + 38}, {2, 2}, faint);
     art.rect({76, y + 43}, {2, 2}, faint);
 
-    art.text(HudArt::Medium, 11, {76, 996}, "LOADING", pale, {0, 0, 0, 0}, 1, 4);
+    art.text(HudArt::Medium, 11, {76, 996}, tr("LOADING"), pale, {0, 0, 0, 0}, 1, 4);
     const float line = wide - 152;
     art.rect({76, 1026}, {line, 2}, HudColor{1, 1, 1, .2f * alpha});
     art.rect({76, 1025}, {line * std::clamp(done, 0.f, 1.f), 4}, MenuKit::green(alpha));

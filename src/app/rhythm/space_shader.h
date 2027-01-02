@@ -206,7 +206,8 @@ float4 psFloor(W i) : SV_Target {
     c += lineAt(front, 1.8) * float3(.35, .45, 1.4) + lineAt(front, 13) * float3(.02, .04, .16);
     return finish(c, 1, i.p.xy);
 }
-
+)"
+R"(
 // The two sides and the back. The front one also stops the player but is not drawn: nothing comes between them and the orbs.
 W vsWalls(uint i : SV_VertexID) {
     uint wall = i / 6;

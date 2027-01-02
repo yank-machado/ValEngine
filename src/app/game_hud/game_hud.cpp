@@ -111,24 +111,6 @@ void GameHud::drawLife(float health, float armor, float fullArmor) {
     art.centered(HudArt::Medium, 13, {shield.x - .3f, shield.y - .5f}, points, HudColor{}, kNameEdge);
 }
 
-// Widget_InWorldUsable. It is written flat, larger than it will be seen, and then taken to its place.
-void GameHud::drawUse(int key, const std::string& what, bool ready, const std::function<ImVec2(ImVec2)>& place) {
-    constexpr float k = 3, kPoints = 12, kTall = 42, kText = 10;
-    constexpr HudColor kBack{.0048f, .0097f, .0168f, .4f}, kBars{1, 1, 1, .4f}, kWords{.8388f, .807f, .7529f};
-    const float before = ready ? 21 + keyIcon::kHeight + kText : 15;
-    const ImVec2 words = art.measure(HudArt::Medium, kPoints * k, what);
-    const float wide = before + words.x / k + (ready ? kText : 10);
-    const ImVec2 from{200, 200};
-    const auto at = [&](float x, float y) { return ImVec2{from.x + x * k, from.y + y * k}; };
-    const int drawn = art.drawn();
-    art.smooth(from, {wide * k, kTall * k}, kBack);
-    art.smooth(at(0, (kTall - 24) / 2), {3 * k, 24 * k}, kBars);
-    art.smooth(at(wide - 3, (kTall - 24) / 2), {3 * k, 24 * k}, kBars);
-    if (ready) keyIcon::boxed(art, key, at(21, 5), k);
-    art.text(HudArt::Medium, kPoints * k, at(before, (kTall - 1 - words.y / k) / 2), what, kWords);
-    art.take(drawn, [&](ImVec2 p) { return place({(p.x - from.x) / k - wide / 2, (p.y - from.y) / k - kTall / 2}); });
-}
-
 // AmmoHUDElement_CharacterHUD
 void GameHud::drawAmmo(const std::string& weapon, int bullets, int magazine, int reserve, bool reloading) {
     const float center = art.width() / 2, line = kBottom - 53;

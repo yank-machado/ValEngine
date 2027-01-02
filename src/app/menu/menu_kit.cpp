@@ -1,9 +1,12 @@
 #include "app/menu/menu_kit.h"
+#include "game/ui/language.h"
+#include "app/hud_style.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <imgui_internal.h>
 #include <utility>
 
 namespace {
@@ -177,8 +180,7 @@ void MenuKit::middle(HudArt::Face face, float points, ImVec2 at, const std::stri
 float MenuKit::paragraph(HudArt::Face face, float points, ImVec2 at, float wide, const std::string& text, const HudColor& color) {
     ImFont* font = art.font(face);
     const float size = art.letterHeight(face, points) * art.unit(), wrap = wide * art.unit();
-    art.list()->AddText(font, size, pixels(at), color.packed(), text.c_str(), nullptr, wrap);
-    return font->CalcTextSizeA(size, 1e5f, wrap, text.c_str()).y / art.unit();
+    return hud::paragraph(art.list(), font, size, pixels(at), wrap, text, color.packed()) / art.unit();
 }
 
 std::string MenuKit::shortened(HudArt::Face face, float points, std::string text, float wide) const {
@@ -317,7 +319,7 @@ void MenuKit::sideTitle(const char* over, const std::string& big) {
 void MenuKit::sideText(const std::string& text) { side_ += paragraph(HudArt::Regular, 11, {kSideX, side_ + 4}, kSideWide, text, cream(.65f)) + 18; }
 
 void MenuKit::sideSearch(char* text, size_t size) {
-    typing(text, size, "Search", {kSideX, side_}, {kSideWide, 50}, 12, true);
+    typing(text, size, tr("Search"), {kSideX, side_}, {kSideWide, 50}, 12, true);
     side_ += 62;
 }
 
@@ -335,12 +337,16 @@ bool MenuKit::typing(char* text, size_t size, const char* empty, ImVec2 at, ImVe
     const ImGuiIO& io = ImGui::GetIO();
     if (takesKeys && !io.WantTextInput && !ImGui::IsAnyItemActive() && !io.KeyCtrl && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup)) {
         bool came = false;
-        for (const ImWchar c : io.InputQueueCharacters)
-            if (const size_t n = std::strlen(text); c >= 32 && c < 0x800 && c != 127 && n + 3 < size) {
-                if (c < 128) text[n] = char(c), text[n + 1] = 0;
-                else text[n] = char(0xC0 | c >> 6), text[n + 1] = char(0x80 | (c & 63)), text[n + 2] = 0;
-                came = true;
-            }
+        size_t n = std::strlen(text);
+        for (const ImWchar c : io.InputQueueCharacters) {
+            if (c < 32 || c == 127) continue;
+            char bytes[5];
+            const size_t count = size_t(ImTextCharToUtf8(bytes, c));
+            if (n + count >= size) break;
+            std::memcpy(text + n, bytes, count + 1);
+            n += count;
+            came = true;
+        }
         if (came) {
             ImGui::SetKeyboardFocusHere();
             toEnd = true;
@@ -541,7 +547,7 @@ bool MenuKit::onOff(const char* name, bool& on, const char* hint) {
     const Row r = row(name, hint);
     ImGui::PushID(name);
     bool off = !on;
-    const bool changed = choose("On", "Off", off, r);
+    const bool changed = choose(tr("On"), tr("Off"), off, r);
     on = !off;
     ImGui::PopID();
     return changed;
@@ -731,7 +737,7 @@ bool MenuKit::choice(const char* id, ImVec2 at, ImVec2 size, int& current, const
     ImGui::SetNextWindowSize(pixels({size.x, tall}));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2{0, 0});
     ImGui::PushStyleColor(ImGuiCol_PopupBg, hex(0x2A333C, .98f).packed());
-    if (ImGui::BeginPopup("options", ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoScrollbar)) {
+    if (ImGui::BeginPopup("options", ImGuiWindowFlags_NoMove)) {
         ImDrawList* before = ImGui::GetWindowDrawList();
         art.onto(before);
         const float top = y - ImGui::GetScrollY() / art.unit();
@@ -853,7 +859,7 @@ int MenuKit::keys(const char* name, const std::string& first, const std::string&
         if (over && ImGui::IsMouseClicked(ImGuiMouseButton_Right)) clicked = k + 2;
         const bool hears = listening == k;
         field(at, size, over, hears);
-        middle(HudArt::Medium, kRowText, {at.x + size.x / 2, at.y + size.y / 2}, hears ? "Press a key" : k ? second : first, hears ? green() : shade(cream()));
+        middle(HudArt::Medium, kRowText, {at.x + size.x / 2, at.y + size.y / 2}, hears ? tr("Press a key") : k ? second : first, hears ? green() : shade(cream()));
     }
     ImGui::PopID();
     return clicked;
@@ -908,7 +914,7 @@ bool MenuKit::confirm(const char* id, const char* title, const std::string& text
         art.text(HudArt::Regular, 11, {at.x + 32, at.y + 4}, check, cream());
     }
     const bool said = button(yes, {center() - 230, y + tall - 76}, {220, 52}, Look::Main);
-    if (button("CANCEL", {center() + 10, y + tall - 76}, {220, 52}, Look::Plain, true, Cue::PanelClose) || said || ImGui::IsKeyPressed(ImGuiKey_Escape)) ImGui::CloseCurrentPopup();
+    if (button(tr("CANCEL"), {center() + 10, y + tall - 76}, {220, 52}, Look::Plain, true, Cue::PanelClose) || said || ImGui::IsKeyPressed(ImGuiKey_Escape)) ImGui::CloseCurrentPopup();
     if (const float t = std::clamp(float(ImGui::GetTime() - listSince_) / .15f, 0.f, 1.f); t < 1)
         arrive({ImGui::GetWindowDrawList(), 0}, t, [&](ImVec2 v) { return v; });
     ImGui::EndPopup();
